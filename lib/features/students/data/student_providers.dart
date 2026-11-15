@@ -63,6 +63,32 @@ Provider.autoDispose<AsyncValue<List<StudentSummary>>>((ref) {
   });
 });
 
+/// Which list the Students screen shows.
+enum StudentsView { current, graduated }
+
+final studentsViewProvider =
+    StateProvider<StudentsView>((ref) => StudentsView.current);
+
+/// Academic year filter for the graduated list (null = all years).
+final graduationYearProvider = StateProvider<String?>((ref) => null);
+
+/// All of the school's graduates, newest first. Loaded once per visit and
+/// filtered locally, so switching years doesn't refetch.
+final graduatedStudentsProvider =
+    FutureProvider.autoDispose<List<GraduatedStudent>>((ref) async {
+  return ref.watch(studentRepositoryProvider).loadGraduatedStudents();
+});
+
+/// The graduated list filtered by the selected year and the search text.
+final filteredGraduatesProvider =
+    Provider.autoDispose<AsyncValue<List<GraduatedStudent>>>((ref) {
+  final asyncGraduates = ref.watch(graduatedStudentsProvider);
+  final year = ref.watch(graduationYearProvider);
+  final query = ref.watch(studentSearchProvider);
+  return asyncGraduates.whenData(
+      (all) => filterGraduates(all, year: year, query: query));
+});
+
 /// Detail for a single student, keyed by id.
 final studentDetailProvider =
 FutureProvider.autoDispose.family<StudentDetail, String>((ref, studentId) async {

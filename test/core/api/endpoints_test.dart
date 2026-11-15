@@ -61,6 +61,16 @@ void main() {
       );
     });
 
+    test('graduated-students sends academicYear only when given', () {
+      const path = '/student/v1/graduated-students';
+      expect(Endpoints.graduatedStudents(), path);
+      expect(Endpoints.graduatedStudents(academicYear: '  '), path);
+
+      final filtered = Endpoints.graduatedStudents(academicYear: '2025/2026');
+      expect(filtered, startsWith('$path?'));
+      expect(queryOf(filtered), {'academicYear': '2025/2026'});
+    });
+
     test('path-only endpoints are unchanged', () {
       expect(Endpoints.loadStudents('LVL1'), '/student/v1/load-students/LVL1');
       expect(Endpoints.deleteExpenses('EXP1'),
