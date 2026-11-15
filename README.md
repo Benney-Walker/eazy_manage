@@ -5,7 +5,7 @@ EazyManage is a multi-role school ERP desktop app by **Bynex Labs**, built with 
 Principals, administrators, accountants and teaching staff each get a role-specific workspace. It covers:
 
 - academic setup: classes, terms, subjects, grading and holidays
-- students and staff
+- students (current class rosters and graduated students) and staff
 - attendance (view only)
 - score entry and conduct
 - finance: fees, payments, special fees and expenses
