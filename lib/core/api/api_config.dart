@@ -88,6 +88,14 @@ abstract final class Endpoints {
   static const String updateStudent =
       '${ApiConfig.student}${ApiConfig.v1}/update-student-data';
 
+  /// The school's graduated students, newest first. [academicYear] (e.g.
+  /// `2025/2026`) narrows the list to one year; omit it for all years.
+  static String graduatedStudents({String? academicYear}) {
+    const path = '${ApiConfig.student}${ApiConfig.v1}/graduated-students';
+    final year = academicYear?.trim() ?? '';
+    return year.isEmpty ? path : _withQuery(path, {'academicYear': year});
+  }
+
   // ---- Staff ----
   static const String loadStaffs =
       '${ApiConfig.staff}${ApiConfig.v1}/load-staffs-info';

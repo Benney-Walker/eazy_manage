@@ -48,6 +48,27 @@ class StudentRepository {
     );
   }
 
+  /// GET /student/v1/graduated-students → the school's graduates, newest
+  /// first. The backend answers 200 with `[]` when there are none; a 404 is
+  /// still read as "none" for consistency with the other list endpoints.
+  Future<List<GraduatedStudent>> loadGraduatedStudents({String? academicYear}) async {
+    try {
+      final res = await _api.get(
+          Endpoints.graduatedStudents(academicYear: academicYear));
+      final list = res.data;
+      if (list is List) {
+        return list
+            .whereType<Map<String, dynamic>>()
+            .map(GraduatedStudent.fromJson)
+            .toList();
+      }
+      return const [];
+    } on ApiException catch (e) {
+      if (e.statusCode == 404) return const [];
+      rethrow;
+    }
+  }
+
   /// POST /student/v1/add-new-student.
   Future<void> addStudent(NewStudentRequest req) async {
     await _api.post(Endpoints.addStudent, body: req.toJson());
