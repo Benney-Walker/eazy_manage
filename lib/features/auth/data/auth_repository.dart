@@ -1,6 +1,7 @@
 import '../../../core/api/api_client.dart';
 import '../../../core/api/api_config.dart';
 import '../../../core/api/token_storage.dart';
+import '../../../core/navigation/nav_item.dart';
 import 'login_response.dart';
 
 class AuthRepository {
@@ -37,19 +38,29 @@ class AuthRepository {
       );
     }
 
+    // Keep only the roles this app knows. An account with none of them
+    // (e.g. a role added on the backend after this release) can't open
+    // anything, so it is refused here, before anything is stored.
+    final known =
+        AppRole.parseAll(login.roles).map((r) => r.backendValue).toList();
+    if (known.isEmpty) {
+      throw const ApiException(
+        'Your account has no role this app can open. Contact your administrator.',
+        ApiFailureKind.forbidden,
+      );
+    }
+
     final previous = await _storage.activeRole;
-    final active = (previous != null &&
-        previous.isNotEmpty &&
-        login.roles.contains(previous))
+    final active = (previous != null && known.contains(previous))
         ? previous
-        : login.roles.first;
+        : known.first;
 
     await _storage.saveSession(
       token: login.authToken,
       refreshToken: login.refreshToken,
       staffName: login.staffName,
       institutionName: login.institutionName,
-      roles: login.roles,
+      roles: known,
       activeRole: active,
     );
 
