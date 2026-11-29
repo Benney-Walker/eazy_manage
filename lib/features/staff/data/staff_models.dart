@@ -176,3 +176,42 @@ class NewStaffRequest {
         'roles': roles,
       };
 }
+
+// ---- Password reset rules (mirror the backend's PasswordResetRules) --------
+
+const kPasswordMinLength = 8;
+
+/// BCrypt ignores bytes after the 72nd, so the backend rejects longer ones.
+const kPasswordMaxLength = 72;
+
+/// Null when [password] is acceptable, else the message to show. Same checks
+/// and wording as the backend, so the user sees the problem before sending.
+String? passwordProblem(String password) {
+  if (password.trim().isEmpty) return 'New password is required';
+  if (password.length < kPasswordMinLength) {
+    return 'Password must be at least $kPasswordMinLength characters';
+  }
+  if (password.length > kPasswordMaxLength) {
+    return 'Password must be at most $kPasswordMaxLength characters';
+  }
+  if (password != password.trim()) {
+    return "Password can't start or end with a space";
+  }
+  return null;
+}
+
+/// Whether a staff member holding [callerRoles] may reset the password of
+/// one holding [targetRoles] (backend role values such as `PRINCIPAL`).
+/// A principal may reset anyone's; an administrator anyone's except a
+/// principal's; nobody else may reset passwords. The backend enforces this
+/// too; the client uses it to hide an action that would only be refused.
+bool mayResetPassword({
+  required Iterable<String> callerRoles,
+  required Iterable<String> targetRoles,
+}) {
+  final caller = callerRoles.map((r) => r.trim().toUpperCase()).toSet();
+  final target = targetRoles.map((r) => r.trim().toUpperCase()).toSet();
+  if (caller.contains(StaffRoles.principal)) return true;
+  return caller.contains(StaffRoles.administrator) &&
+      !target.contains(StaffRoles.principal);
+}
