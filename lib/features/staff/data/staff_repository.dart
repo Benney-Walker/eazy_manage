@@ -46,14 +46,20 @@ class StaffRepository {
   }
 
 
+  /// POST /admin/v1/reset-staff-password with `{staffId, newPassword}`.
+  ///
+  /// The backend answers a permission refusal (not principal/administrator,
+  /// or an administrator resetting a principal) with 401. That is not an
+  /// expired session, so it must not sign the user out: the client still
+  /// refreshes and retries once, then surfaces the backend's message.
   Future<void> resetPassword({
     required String targetStaffId,
     required String newPassword,
   }) async {
-    final path = Endpoints.resetStaffPassword(
-      Uri.encodeQueryComponent(targetStaffId),
-      Uri.encodeQueryComponent(newPassword),
+    await _api.post(
+      Endpoints.resetStaffPassword,
+      body: {'staffId': targetStaffId, 'newPassword': newPassword},
+      triggerLogoutOn401: false,
     );
-    await _api.post(path);
   }
 }

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/navigation/nav_item.dart';
 import '../../../core/notification/notifications.dart';
+import '../../../core/session/session.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimens.dart';
 import '../../../core/theme/app_typography.dart';
@@ -127,8 +129,9 @@ class _StaffDetailSheetState extends ConsumerState<StaffDetailSheet> {
   Future<void> _resetPassword() async {
     final pw = _newPassword.text;
     final confirm = _confirmPassword.text;
-    if (pw.length < 6) {
-      setState(() => _error = 'Password must be at least 6 characters.');
+    final problem = passwordProblem(pw);
+    if (problem != null) {
+      setState(() => _error = '$problem.');
       return;
     }
     if (pw != confirm) {
@@ -230,14 +233,23 @@ class _StaffDetailSheetState extends ConsumerState<StaffDetailSheet> {
         const SizedBox(height: AppSpacing.xl),
         Row(
           children: [
-            AppButton.secondary(
-              label: 'Reset password',
-              icon: Icons.lock_reset_rounded,
-              onPressed: () => setState(() {
-                _mode = _Mode.resetPassword;
-                _error = null;
-              }),
-            ),
+            // Only shown when the backend would allow it (see mayResetPassword).
+            if (mayResetPassword(
+              callerRoles: ref
+                      .watch(sessionProvider)
+                      ?.roles
+                      .map((r) => r.backendValue) ??
+                  const <String>[],
+              targetRoles: d.staffRoles,
+            ))
+              AppButton.secondary(
+                label: 'Reset password',
+                icon: Icons.lock_reset_rounded,
+                onPressed: () => setState(() {
+                  _mode = _Mode.resetPassword;
+                  _error = null;
+                }),
+              ),
             const Spacer(),
             AppButton.ghost(
               label: 'Close',
@@ -393,7 +405,7 @@ class _StaffDetailSheetState extends ConsumerState<StaffDetailSheet> {
           label: 'New password',
           controller: _newPassword,
           obscureText: _obscure,
-          hint: 'At least 6 characters',
+          hint: '$kPasswordMinLength–$kPasswordMaxLength characters',
           suffixIcon: IconButton(
             onPressed: () => setState(() => _obscure = !_obscure),
             icon: Icon(

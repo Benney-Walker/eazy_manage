@@ -94,11 +94,10 @@ abstract final class Endpoints {
   '${ApiConfig.auth}${ApiConfig.v1}/enroll-new-principal';
   static const String schoolSubscription =
       '${ApiConfig.auth}${ApiConfig.v1}/school-subscription';
-  static String resetStaffPassword(String newPasswordStaffId, String newPassword) =>
-      _withQuery('${ApiConfig.admin}${ApiConfig.v1}/reset-staff-password', {
-        'newPasswordStaffId': newPasswordStaffId,
-        'newPassword': newPassword,
-      });
+  /// POST with body `{staffId, newPassword}`. The password travels in the
+  /// body, never the URL, so it stays out of server and proxy access logs.
+  static const String resetStaffPassword =
+      '${ApiConfig.admin}${ApiConfig.v1}/reset-staff-password';
 
   // ---- Academics: Semesters ----
   static const String loadSemesters =

@@ -28,12 +28,10 @@ void main() {
       });
     });
 
-    test('passwords with reserved characters are not split or altered', () {
-      const password = 'p@ss+word&x=1#tag%';
-      final path = Endpoints.resetStaffPassword('STF100002', password);
-
-      expect(queryOf(path)['newPassword'], password);
-      expect(queryOf(path)['newPasswordStaffId'], 'STF100002');
+    test('reset-staff-password carries nothing in the URL', () {
+      // The password goes in the request body, never the query string.
+      expect(Endpoints.resetStaffPassword, '/admin/v1/reset-staff-password');
+      expect(queryOf(Endpoints.resetStaffPassword), isEmpty);
     });
 
     test('view-sba keeps the backend parameter name classId', () {
