@@ -14,6 +14,21 @@ void main() {
       expect(AppRole.fromBackend(' accountant '), AppRole.accountant);
       expect(AppRole.fromBackend('Principal'), AppRole.principal);
     });
+
+    test('unknown roles grant nothing', () {
+      expect(AppRole.fromBackend('GENERAL_STAFF'), isNull);
+      expect(AppRole.fromBackend(''), isNull);
+      expect(AppRole.fromBackend(null), isNull);
+    });
+
+    test('parseAll keeps known roles in order, once each', () {
+      expect(
+        AppRole.parseAll(
+            ['ACCOUNTANT', 'GENERAL_STAFF', 'principal', 'ACCOUNTANT', null]),
+        [AppRole.accountant, AppRole.principal],
+      );
+      expect(AppRole.parseAll(['GENERAL_STAFF']), isEmpty);
+    });
   });
 
   group('Session.initials', () {

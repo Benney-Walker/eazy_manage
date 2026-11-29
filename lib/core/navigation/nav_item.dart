@@ -51,18 +51,21 @@ enum AppRole {
         AppRole.teachingStaff => 'TEACHING_STAFF',
       };
 
-  /// Parse a backend role string (e.g. "TEACHING_STAFF") into an [AppRole].
-  static AppRole fromBackend(String? raw) {
-    switch (raw?.toUpperCase().trim()) {
-      case 'PRINCIPAL':
-        return AppRole.principal;
-      case 'ADMINISTRATOR':
-        return AppRole.administrator;
-      case 'ACCOUNTANT':
-        return AppRole.accountant;
-      case 'TEACHING_STAFF':
-        default:
-        return AppRole.teachingStaff;
-    }
-  }
+  /// Parse a backend role string (e.g. "TEACHING_STAFF") into an [AppRole],
+  /// or null when this app doesn't know it. An unknown role grants nothing:
+  /// it used to fall through to teaching staff, which opened screens the
+  /// account was never given.
+  static AppRole? fromBackend(String? raw) =>
+      switch (raw?.toUpperCase().trim()) {
+        'PRINCIPAL' => AppRole.principal,
+        'ADMINISTRATOR' => AppRole.administrator,
+        'ACCOUNTANT' => AppRole.accountant,
+        'TEACHING_STAFF' => AppRole.teachingStaff,
+        _ => null,
+      };
+
+  /// The roles in [raws] this app knows, in their original order, without
+  /// duplicates. Unknown values are dropped.
+  static List<AppRole> parseAll(Iterable<String?> raws) =>
+      raws.map(fromBackend).whereType<AppRole>().toSet().toList();
 }

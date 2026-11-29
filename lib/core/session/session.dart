@@ -117,7 +117,16 @@ class AuthController extends Notifier<AuthState> {
       return;
     }
 
-    state = AuthState.authenticated(_sessionFromStored(stored));
+    final session = _sessionFromStored(stored);
+    if (session == null) {
+      // Nothing stored that this app can open. Show the login screen, but
+      // leave storage alone: stored auth is cleared only by an explicit
+      // sign-out or a rejected refresh token. The next login overwrites it.
+      _api.clearCredentials();
+      state = const AuthState.unauthenticated();
+      return;
+    }
+    state = AuthState.authenticated(session);
   }
 
   Future<String?> login({
@@ -132,10 +141,15 @@ class AuthController extends Notifier<AuthState> {
         refreshToken: res.refreshToken,
       );
 
-      final roles = res.roles.map(AppRole.fromBackend).toList();
+      // The repository has already refused accounts with no known role.
+      final roles = AppRole.parseAll(res.roles);
+      if (roles.isEmpty) {
+        _api.clearCredentials();
+        return 'Your account has no role this app can open. Contact your administrator.';
+      }
       // Re-read the persisted active role to mirror repo's selection.
       final storedActive = await ref.read(tokenStorageProvider).activeRole;
-      final active = AppRole.fromBackend(storedActive ?? res.roles.first);
+      final active = AppRole.fromBackend(storedActive) ?? roles.first;
 
       state = AuthState.authenticated(Session(
         fullName: res.staffName,
@@ -188,15 +202,18 @@ class AuthController extends Notifier<AuthState> {
     state = const AuthState.unauthenticated();
   }
 
-  Session _sessionFromStored(dynamic stored) {
-    final roles =
-    (stored.roles as List<String>).map(AppRole.fromBackend).toList();
-    final active = AppRole.fromBackend(stored.activeRole as String);
+  /// The session to restore, or null when the stored roles hold nothing
+  /// this app knows.
+  Session? _sessionFromStored(dynamic stored) {
+    final roles = AppRole.parseAll(stored.roles as List<String>);
+    final active = AppRole.fromBackend(stored.activeRole as String?);
+    final all = roles.isNotEmpty ? roles : [if (active != null) active];
+    if (all.isEmpty) return null;
     return Session(
       fullName: stored.staffName as String,
       organizationName: stored.institutionName as String,
-      roles: roles.isEmpty ? [active] : roles,
-      role: roles.contains(active) ? active : (roles.isEmpty ? active : roles.first),
+      roles: all,
+      role: active != null && all.contains(active) ? active : all.first,
     );
   }
 }
