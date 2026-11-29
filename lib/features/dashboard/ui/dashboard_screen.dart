@@ -311,7 +311,7 @@ class DashboardScreen extends ConsumerWidget {
           leadingIcon: Icons.receipt_rounded,
         );
       case AppRole.principal:
-        return _listCard(
+        final absent = _listCard(
           c,
           title: 'Absent today',
           empty: 'No absentees recorded today.',
@@ -319,6 +319,27 @@ class DashboardScreen extends ConsumerWidget {
               .map((s) => _RowData(s.studentName, s.className, ''))
               .toList(),
           leadingIcon: Icons.event_busy_rounded,
+        );
+        final fees = _classFeesCard(c, d);
+        // Side by side on wide windows, stacked otherwise.
+        return LayoutBuilder(
+          builder: (context, constraints) => constraints.maxWidth > 900
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 3, child: fees),
+                    const SizedBox(width: AppSpacing.lg),
+                    Expanded(flex: 2, child: absent),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    fees,
+                    const SizedBox(height: AppSpacing.lg),
+                    absent,
+                  ],
+                ),
         );
       case AppRole.administrator:
         return _listCard(
@@ -333,6 +354,111 @@ class DashboardScreen extends ConsumerWidget {
       case AppRole.teachingStaff:
         return _guidanceCard(c);
     }
+  }
+
+  /// Principal: fees per class for the current term, with a collection bar.
+  Widget _classFeesCard(AppColors c, DashboardData d) {
+    final money = NumberFormat('#,##0.00');
+    String cedis(double v) => '₵${money.format(v)}';
+    final head = AppTypography.label.copyWith(color: c.textSecondary);
+    final cell = AppTypography.body.copyWith(color: c.textPrimary);
+
+    Widget figure(String text, TextStyle style, int flex) => Expanded(
+          flex: flex,
+          child: Text(text,
+              textAlign: TextAlign.right,
+              style: style,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis),
+        );
+
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(AppSpacing.lg),
+            child: AppSectionHeader(title: 'Fees by class · this term'),
+          ),
+          Divider(height: 1, color: c.divider),
+          if (d.classFees.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.xxl),
+              child: Center(
+                child: Text(
+                  d.classFeesNote ?? 'No class fees set for this term yet.',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.body.copyWith(color: c.textMuted),
+                ),
+              ),
+            )
+          else ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.sm),
+              child: Row(
+                children: [
+                  Expanded(flex: 4, child: Text('Class', style: head)),
+                  figure('Students', head, 2),
+                  figure('Expected', head, 3),
+                  figure('Paid', head, 3),
+                  figure('Outstanding', head, 3),
+                ],
+              ),
+            ),
+            for (final f in d.classFees)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 4,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(f.className.isEmpty ? '—' : f.className,
+                              style: AppTypography.bodyStrong
+                                  .copyWith(color: c.textPrimary),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis),
+                          const SizedBox(height: AppSpacing.xs),
+                          Tooltip(
+                            message:
+                                '${(f.collectedRatio * 100).round()}% collected',
+                            child: ClipRRect(
+                              borderRadius:
+                                  const BorderRadius.all(Radius.circular(999)),
+                              child: LinearProgressIndicator(
+                                value: f.collectedRatio,
+                                minHeight: 4,
+                                backgroundColor: c.border,
+                                valueColor:
+                                    AlwaysStoppedAnimation<Color>(c.success),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    figure(NumberFormat.decimalPattern().format(f.students), cell, 2),
+                    figure(cedis(f.expected), cell, 3),
+                    figure(cedis(f.paid), cell, 3),
+                    figure(
+                      cedis(f.outstanding),
+                      cell.copyWith(
+                          color: f.outstanding > 0 ? c.danger : c.success),
+                      3,
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+        ],
+      ),
+    );
   }
 
   Widget _guidanceCard(AppColors c) {

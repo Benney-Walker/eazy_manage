@@ -67,6 +67,13 @@ abstract final class Endpoints {
       '${ApiConfig.student}${ApiConfig.v1}/absent-students';
   static const String recentFeesTransactions =
       '${ApiConfig.finance}${ApiConfig.v1}/recent-fees-transactions';
+
+  /// Per class for the current term: students billed, expected, paid and
+  /// outstanding (all as strings). 404 when there is no current term, no
+  /// class or no fees set yet.
+  static const String classSummaryFees =
+      '${ApiConfig.finance}${ApiConfig.v1}/class-summary-fees';
+
   static const String recentLogs =
       '${ApiConfig.admin}${ApiConfig.v1}/recent-logs';
 

@@ -34,9 +34,10 @@ class DashboardRepository {
       _money(Endpoints.feesPaid),
       _money(Endpoints.totalExpenses),
     ]);
-    // The principal's overview includes today's absentees (mirrors the JavaFX
-    // principal dashboard, which loads absent-students).
+    // The principal's overview includes today's absentees and fees per class
+    // (both mirror the JavaFX principal dashboard).
     final absent = await _absentStudents();
+    final classFees = await _classFees();
     return DashboardData(
       totalStudents: counts[0],
       totalStaff: counts[1],
@@ -45,6 +46,8 @@ class DashboardRepository {
       feesPaid: money[1],
       totalExpenses: money[2],
       absentStudents: absent,
+      classFees: classFees.rows,
+      classFeesNote: classFees.note,
     );
   }
 
@@ -156,6 +159,32 @@ class DashboardRepository {
       // ignore — return empty
     }
     return const [];
+  }
+
+  /// Fees per class for the current term. The backend answers 404 with a
+  /// reason ("Current semester not added to system", no classes, no fees),
+  /// which is kept as the note so the card can say why it's empty.
+  Future<({List<ClassFeesSummary> rows, String? note})> _classFees() async {
+    try {
+      final res = await _api.get(Endpoints.classSummaryFees,
+          triggerLogoutOn401: false);
+      final list = res.data;
+      if (list is List) {
+        return (
+          rows: list
+              .whereType<Map<String, dynamic>>()
+              .map(ClassFeesSummary.fromJson)
+              .toList(),
+          note: null,
+        );
+      }
+      return (rows: const <ClassFeesSummary>[], note: null);
+    } on ApiException catch (e) {
+      return (
+        rows: const <ClassFeesSummary>[],
+        note: e.statusCode == 404 ? e.message : 'Could not load fees by class.',
+      );
+    }
   }
 
   Future<List<FeesTransaction>> _recentTransactions() async {
