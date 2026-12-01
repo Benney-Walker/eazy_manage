@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/api/describe_error.dart';
 import '../../../core/notification/notifications.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimens.dart';
@@ -94,7 +95,7 @@ class FeesSetupTab extends ConsumerWidget {
       error: (e, _) => AcademicsEmpty(
         icon: Icons.cloud_off_rounded,
         title: 'Couldn\'t load fees',
-        subtitle: e.toString().replaceFirst('ApiException: ', ''),
+        subtitle: describeError(e),
         action: AppButton.secondary(
           label: 'Retry',
           icon: Icons.refresh_rounded,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/api/describe_error.dart';
 import '../../../core/cache/reference_cache.dart';
 import '../../../core/connectivity/connectivity_providers.dart';
 import '../../../core/notification/notifications.dart';
@@ -125,7 +126,7 @@ class RecordPaymentsTab extends ConsumerWidget {
       error: (e, _) => AcademicsEmpty(
         icon: Icons.cloud_off_rounded,
         title: 'Couldn\'t load payments',
-        subtitle: e.toString().replaceFirst('ApiException: ', ''),
+        subtitle: describeError(e),
         action: AppButton.secondary(
           label: 'Retry',
           icon: Icons.refresh_rounded,

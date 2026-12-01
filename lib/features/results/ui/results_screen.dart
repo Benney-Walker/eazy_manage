@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/api/describe_error.dart';
 import '../../../core/connectivity/connectivity_providers.dart';
 import '../../../core/notification/notifications.dart';
 import '../../../core/theme/app_colors.dart';
@@ -342,7 +343,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
       error: (e, _) => AcademicsEmpty(
         icon: Icons.cloud_off_rounded,
         title: 'Couldn\'t load the score sheet',
-        subtitle: e.toString().replaceFirst('ApiException: ', ''),
+        subtitle: describeError(e),
         action: AppButton.secondary(
           label: 'Retry',
           icon: Icons.refresh_rounded,

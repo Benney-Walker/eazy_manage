@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/api/describe_error.dart';
 import '../../../core/navigation/nav_item.dart';
 import '../../../core/notification/notifications.dart';
 import '../../../core/session/session.dart';
@@ -193,7 +194,7 @@ class _StaffDetailSheetState extends ConsumerState<StaffDetailSheet> {
           height: 240,
           child: Center(child: CircularProgressIndicator()),
         ),
-        error: (e, _) => _errorBody(c, e.toString()),
+        error: (e, _) => _errorBody(c, describeError(e)),
         data: (d) => switch (_mode) {
           _Mode.view => _viewBody(c, d),
           _Mode.edit => _editBody(c, d),
@@ -597,7 +598,7 @@ class _StaffDetailSheetState extends ConsumerState<StaffDetailSheet> {
               style: AppTypography.subtitle.copyWith(color: c.textPrimary)),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            message.replaceFirst('ApiException: ', ''),
+            message,
             textAlign: TextAlign.center,
             style: AppTypography.caption.copyWith(color: c.textSecondary),
           ),

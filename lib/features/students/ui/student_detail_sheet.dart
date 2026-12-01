@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/api/describe_error.dart';
 import '../../../core/notification/notifications.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimens.dart';
@@ -190,7 +191,7 @@ class _StudentDetailSheetState extends ConsumerState<StudentDetailSheet> {
           height: 240,
           child: Center(child: CircularProgressIndicator(color: c.brand)),
         ),
-        error: (e, _) => _errorBody(c, e.toString()),
+        error: (e, _) => _errorBody(c, describeError(e)),
         data: (d) => _editing
             ? _editBody(c, d, classesAsync)
             : _viewBody(c, d, classesAsync.valueOrNull),
@@ -636,7 +637,7 @@ class _StudentDetailSheetState extends ConsumerState<StudentDetailSheet> {
               style: AppTypography.subtitle.copyWith(color: c.textPrimary)),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            message.replaceFirst('ApiException: ', ''),
+            message,
             textAlign: TextAlign.center,
             style: AppTypography.caption.copyWith(color: c.textSecondary),
           ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/api/describe_error.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimens.dart';
 import '../../../core/theme/app_typography.dart';
@@ -82,7 +83,7 @@ class StaffScreen extends ConsumerWidget {
         c,
         icon: Icons.cloud_off_rounded,
         title: 'Couldn\'t load staff',
-        subtitle: e.toString().replaceFirst('ApiException: ', ''),
+        subtitle: describeError(e),
         action: AppButton.secondary(
           label: 'Retry',
           icon: Icons.refresh_rounded,

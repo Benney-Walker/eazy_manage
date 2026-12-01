@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/api/describe_error.dart';
 import '../../../core/navigation/nav_item.dart';
 import '../../../core/session/session.dart';
 import '../../../core/theme/app_colors.dart';
@@ -32,7 +33,7 @@ class DashboardScreen extends ConsumerWidget {
           const SizedBox(height: AppSpacing.xl),
           async.when(
             loading: () => _loading(c),
-            error: (e, _) => _error(context, ref, c, e.toString()),
+            error: (e, _) => _error(context, ref, c, describeError(e)),
             data: (data) => _content(context, c, session, data),
           ),
         ],
@@ -101,7 +102,7 @@ class DashboardScreen extends ConsumerWidget {
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 360),
                 child: Text(
-                  message.replaceFirst('ApiException: ', ''),
+                  message,
                   textAlign: TextAlign.center,
                   style: AppTypography.caption.copyWith(color: c.textSecondary),
                 ),

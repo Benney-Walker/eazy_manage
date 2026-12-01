@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/api/describe_error.dart';
 import '../../../core/notification/notifications.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimens.dart';
@@ -216,7 +217,7 @@ class ReportStates {
   static Widget error(Object e, VoidCallback onRetry) => AcademicsEmpty(
     icon: Icons.cloud_off_rounded,
     title: 'Couldn\'t load the report',
-    subtitle: e.toString().replaceFirst('ApiException: ', ''),
+    subtitle: describeError(e),
     action: AppButton.secondary(
       label: 'Retry',
       icon: Icons.refresh_rounded,
