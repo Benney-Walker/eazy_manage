@@ -95,17 +95,27 @@ class ScoreRow {
         examScore,
       ].any((s) => s.trim().isNotEmpty);
 
+  /// A mark as the backend accepts it. The backend requires every mark
+  /// ("… score is required") and rejects the whole save if one is blank, so a
+  /// blank (not entered) mark is sent as `0` — the same value the backend
+  /// gives a student who has no scores yet.
+  static String _markForSave(String raw) {
+    final s = raw.trim();
+    return s.isEmpty ? '0' : s;
+  }
+
   /// Body entry for the save-scores array. Sends the components plus the
-  /// derived values (the backend stores them; we compute the same way).
+  /// derived values. The backend recomputes class, exam and total scores from
+  /// the raw marks (ScoreRules) and ignores the derived values sent here.
   Map<String, dynamic> toJson() => {
         'studentId': studentId,
         'studentName': studentName,
-        'classTest1Score': classTest1Score,
-        'groupWorkScore': groupWorkScore,
-        'classTest2Score': classTest2Score,
-        'projectScore': projectScore,
+        'classTest1Score': _markForSave(classTest1Score),
+        'groupWorkScore': _markForSave(groupWorkScore),
+        'classTest2Score': _markForSave(classTest2Score),
+        'projectScore': _markForSave(projectScore),
         'classScore': classScore.toStringAsFixed(1),
-        'examScore': examScore,
+        'examScore': _markForSave(examScore),
         'calculatedExamScore': calculatedExamScore.toStringAsFixed(1),
       };
 
