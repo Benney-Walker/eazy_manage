@@ -214,6 +214,8 @@ class ConductScreen extends ConsumerWidget {
       subtitle: r.studentId,
       trailing: r.isComplete
           ? const AppBadge(label: 'Complete', intent: BadgeIntent.success)
+          : !r.saved && r.ratedCount == 0
+          ? const AppBadge(label: 'Not recorded', intent: BadgeIntent.neutral)
           : AppBadge(
         label: '${r.ratedCount}/${ConductCategory.all.length} rated',
         intent: r.ratedCount == 0 ? BadgeIntent.neutral : BadgeIntent.warning,

@@ -59,6 +59,10 @@ class StudentConductRecord {
   final String conductRemark;
   final String peculiarIssue;
 
+  /// From the load response: false when no conduct has been saved for this
+  /// student this term (the ratings are then blank). Never sent on save.
+  final bool saved;
+
   const StudentConductRecord({
     required this.studentId,
     required this.studentName,
@@ -71,6 +75,7 @@ class StudentConductRecord {
     this.cognitiveSkills = '',
     this.conductRemark = '',
     this.peculiarIssue = '',
+    this.saved = false,
   });
 
   /// Read a rating by category key (used by the rubric grid).
@@ -106,6 +111,7 @@ class StudentConductRecord {
         cognitiveSkills: (j['cognitiveSkills'] ?? '').toString(),
         conductRemark: (j['conductRemark'] ?? '').toString(),
         peculiarIssue: (j['peculiarIssue'] ?? '').toString(),
+        saved: j['saved'] == true,
       );
 
   /// Body for `PUT /staff/v1/save-conduct-record`.
@@ -145,6 +151,7 @@ class StudentConductRecord {
         cognitiveSkills: cognitiveSkills ?? this.cognitiveSkills,
         conductRemark: conductRemark ?? this.conductRemark,
         peculiarIssue: peculiarIssue ?? this.peculiarIssue,
+        saved: saved,
       );
 
   /// Set a rating by category key, returning a new record.
