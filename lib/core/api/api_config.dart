@@ -18,7 +18,7 @@ abstract final class ApiConfig {
       ? _overrideUrl
       : (kReleaseMode ? PRODUCTION_URL : LOCAL_URL);
 
-  static String get BASE_URL => '$SERVER_URL/api';
+  static String get BASE_URL => '$PRODUCTION_URL/api';
 
   // URL roots
   static const String finance = '/finance';
