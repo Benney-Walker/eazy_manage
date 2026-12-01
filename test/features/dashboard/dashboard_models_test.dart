@@ -2,6 +2,21 @@ import 'package:eazy_manage/features/dashboard/data/dashboard_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  group('AbsentStudent.fromJson', () {
+    test('reads the class from studentGrade (TodaysAbsentees)', () {
+      final a = AbsentStudent.fromJson({
+        'studentId': 'STD100200',
+        'studentName': 'Ama Mensah',
+        'studentGrade': 'JHS 1',
+        'instructorName': 'Kofi Owusu',
+        'instructorId': 'ST100100',
+      });
+
+      expect(a.studentName, 'Ama Mensah');
+      expect(a.className, 'JHS 1');
+    });
+  });
+
   group('ClassFeesSummary.fromJson', () {
     test('reads the backend strings as numbers', () {
       final f = ClassFeesSummary.fromJson({
