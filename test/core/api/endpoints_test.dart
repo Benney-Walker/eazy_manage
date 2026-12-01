@@ -69,6 +69,12 @@ void main() {
       expect(queryOf(filtered), {'academicYear': '2025/2026'});
     });
 
+    test('grading bands are created and edited on separate endpoints', () {
+      expect(Endpoints.newGradingCriteria, '/admin/v1/new-grading-criteria');
+      expect(Endpoints.updateGradingCriteria,
+          '/admin/v1/update-grading-criteria');
+    });
+
     test('path-only endpoints are unchanged', () {
       expect(Endpoints.loadStudents('LVL1'), '/student/v1/load-students/LVL1');
       expect(Endpoints.deleteExpenses('EXP1'),

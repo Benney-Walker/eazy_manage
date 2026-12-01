@@ -137,8 +137,12 @@ abstract final class Endpoints {
   // ---- Academics: Grading ----
   static const String loadGradingCriteria =
       '${ApiConfig.admin}${ApiConfig.v1}/load-grading-criteria';
+  /// POST: creates a band; 409 if a band with that grade already exists.
   static const String newGradingCriteria =
       '${ApiConfig.admin}${ApiConfig.v1}/new-grading-criteria';
+  /// PUT: edits an existing band by `id`.
+  static const String updateGradingCriteria =
+      '${ApiConfig.admin}${ApiConfig.v1}/update-grading-criteria';
 
   // ---- Academics: Classes ----
   static String findClassInfo(String levelId) =>

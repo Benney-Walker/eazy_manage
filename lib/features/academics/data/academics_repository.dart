@@ -81,10 +81,15 @@ class AcademicsRepository {
     return const [];
   }
 
-  /// Add or update a grading band (both go through the same POST, matching
-  /// the JavaFX flow — the backend upserts by id).
+  /// Add a grading band. The backend only creates here: a band whose grade
+  /// already exists is refused with 409, so edits must use [updateGradingCriteria].
   Future<void> saveGradingCriteria(GradingCriteria criteria) async {
     await _api.post(Endpoints.newGradingCriteria, body: criteria.toJson());
+  }
+
+  /// Edit an existing grading band, matched by its `id`.
+  Future<void> updateGradingCriteria(GradingCriteria criteria) async {
+    await _api.put(Endpoints.updateGradingCriteria, body: criteria.toJson());
   }
 
   // ---- Classes (6b) -------------------------------------------------------

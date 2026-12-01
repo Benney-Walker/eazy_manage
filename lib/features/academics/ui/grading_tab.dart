@@ -198,7 +198,7 @@ class _GradingEditorState extends ConsumerState<_GradingEditor> {
     });
 
     final payload = GradingCriteria(
-      // The backend upserts by id; 0 signals a new band.
+      // New bands have no id yet; edits are matched by the existing id.
       id: widget.existing?.id ?? 0,
       lowerRange: lower!,
       upperRange: upper!,
@@ -207,7 +207,12 @@ class _GradingEditorState extends ConsumerState<_GradingEditor> {
     );
 
     try {
-      await ref.read(academicsRepositoryProvider).saveGradingCriteria(payload);
+      final repo = ref.read(academicsRepositoryProvider);
+      if (_isEdit) {
+        await repo.updateGradingCriteria(payload);
+      } else {
+        await repo.saveGradingCriteria(payload);
+      }
       if (!mounted) return;
       ref.invalidate(gradingCriteriaProvider);
       notify(ref, context,
