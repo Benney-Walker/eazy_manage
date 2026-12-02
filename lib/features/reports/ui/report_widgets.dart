@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -75,15 +77,15 @@ class _DownloadPdfButtonState extends ConsumerState<DownloadPdfButton> {
     if (path == null) return;
     setState(() => _busy = true);
     try {
-      final result = await ref.read(reportPdfServiceProvider).downloadAndSave(
+      final savedTo = await ref.read(reportPdfServiceProvider).downloadAndSave(
         path: path,
         suggestedName: widget.suggestedName,
       );
       if (!mounted) return;
       setState(() => _busy = false);
-      if (result == PdfSaveResult.saved) {
+      if (savedTo != null) {
         notify(ref, context,
-            action: 'Download report', message: 'Report saved.');
+            action: 'Download report', message: 'Report saved to $savedTo');
       }
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -91,6 +93,17 @@ class _DownloadPdfButtonState extends ConsumerState<DownloadPdfButton> {
       notify(ref, context,
           action: 'Download report',
           message: e.message, isError: true);
+    } on FileSystemException catch (e) {
+      // Downloaded, but the file couldn't be written: say why, in the
+      // system's words (e.g. the PDF is open in another program).
+      if (!mounted) return;
+      setState(() => _busy = false);
+      final reason = e.osError?.message.trim();
+      notify(ref, context,
+          action: 'Download report',
+          message: 'Could not save the report to ${e.path ?? 'that location'}: '
+              '${reason == null || reason.isEmpty ? e.message : reason}',
+          isError: true);
     } catch (_) {
       if (!mounted) return;
       setState(() => _busy = false);

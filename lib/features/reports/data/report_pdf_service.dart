@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -5,22 +6,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../../core/api/api_providers.dart';
-
-/// Outcome of a PDF download-and-save.
-enum PdfSaveResult { saved, cancelled }
+import '../../../core/logging/app_logger.dart';
+import 'pdf_file_writer.dart';
 
 /// Fetches report PDFs (raw bytes) and saves them to disk through the native
 /// "Save As" dialog — mirroring the JavaFX FileChooser flow. Used by the
-/// academic reports that have a `generate-*` endpoint.
+/// reports that have a `generate-*` endpoint.
 class ReportPdfService {
   final ApiClient _api;
 
   ReportPdfService(this._api);
 
-  /// GET [path] as bytes, then prompt the user for a save location. Returns
-  /// whether the file was saved or the dialog was cancelled. Throws
-  /// [ApiException] if the download itself fails.
-  Future<PdfSaveResult> downloadAndSave({
+  /// GET [path] as bytes, let the user pick where to save, and write the PDF
+  /// there. Returns the saved file's path, or null when the dialog was
+  /// cancelled. Throws [ApiException] if the download fails and
+  /// [FileSystemException] if the file can't be written.
+  Future<String?> downloadAndSave({
     required String path,
     required String suggestedName,
   }) async {
@@ -32,17 +33,26 @@ class ReportPdfService {
       );
     }
 
-    final location = await FilePicker.platform.saveFile(
+    // On desktop the dialog only picks a path: file_picker 8.x ignores
+    // `bytes` on Windows and Linux, so the app writes the file itself
+    // (on every desktop, so the behaviour is the same everywhere). Only
+    // mobile needs the bytes handed to the plugin.
+    final desktop = Platform.isWindows || Platform.isMacOS || Platform.isLinux;
+    final chosen = await FilePicker.platform.saveFile(
       dialogTitle: 'Save report',
-      fileName: suggestedName.endsWith('.pdf')
-          ? suggestedName
-          : '$suggestedName.pdf',
+      fileName: withPdfExtension(suggestedName),
       type: FileType.custom,
       allowedExtensions: const ['pdf'],
-      bytes: Uint8List.fromList(bytes),
+      bytes: desktop ? null : Uint8List.fromList(bytes),
     );
+    if (chosen == null) return null;
+    if (!desktop) return chosen;
 
-    return location == null ? PdfSaveResult.cancelled : PdfSaveResult.saved;
+    final target = withPdfExtension(chosen);
+    await writePdfFile(target, bytes);
+    AppLog.i('app', 'Report saved',
+        '${target.split(RegExp(r'[\\/]')).last} (${bytes.length} bytes)');
+    return target;
   }
 }
 
