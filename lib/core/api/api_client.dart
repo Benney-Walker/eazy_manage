@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import 'api_config.dart';
+import 'backend_error_message.dart';
 import 'token_storage.dart';
 import '../logging/app_logger.dart';
 
@@ -233,8 +234,9 @@ class ApiClient {
     final code = res.statusCode ?? 0;
     if (code >= 200 && code < 300) return res;
 
-    // Map non-2xx to a typed exception, pulling the backend message if present.
-    final message = _extractMessage(res.data) ?? _defaultMessageFor(code);
+    // Map non-2xx to a typed exception. The backend's own message is what the
+    // user sees; the client's wording is only a fallback when it sent none.
+    final message = backendErrorMessage(res.data) ?? _defaultMessageFor(code);
 
     if (code == 401) {
 
@@ -325,14 +327,6 @@ class ApiClient {
     }
   }
 
-  /// Backend error bodies look like `{"message": "...", "status": 401, ...}`.
-  String? _extractMessage(dynamic data) {
-    if (data is Map && data['message'] is String) {
-      final m = data['message'] as String;
-      if (m.trim().isNotEmpty) return m;
-    }
-    return null;
-  }
 
   String _defaultMessageFor(int code) {
     return switch (code) {
