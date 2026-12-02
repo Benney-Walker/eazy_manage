@@ -90,7 +90,7 @@ class _DownloadPdfButtonState extends ConsumerState<DownloadPdfButton> {
       setState(() => _busy = false);
       notify(ref, context,
           action: 'Download report',
-          message: 'Download failed: ${e.message}', isError: true);
+          message: e.message, isError: true);
     } catch (_) {
       if (!mounted) return;
       setState(() => _busy = false);

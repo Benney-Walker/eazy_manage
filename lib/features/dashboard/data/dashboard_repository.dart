@@ -90,9 +90,10 @@ class DashboardRepository {
           className: info.className,
           totalClassStudents: info.classSize
       );
-    } on ApiException{
+    } on ApiException catch (e) {
+      // The backend says why, e.g. "No class is assigned to your account".
       return DashboardData(
-          className: 'No assigned class',
+          className: e.message,
           totalClassStudents: 0
       );
     }
@@ -182,7 +183,7 @@ class DashboardRepository {
     } on ApiException catch (e) {
       return (
         rows: const <ClassFeesSummary>[],
-        note: e.statusCode == 404 ? e.message : 'Could not load fees by class.',
+        note: e.message,
       );
     }
   }
