@@ -8,17 +8,25 @@ class DashboardRepository {
 
   DashboardRepository(this._api);
 
+  /// The backend's message for the first call in the current [load] that
+  /// failed for a reason other than "nothing yet" (404).
+  String? _firstError;
+
   Future<DashboardData> load(AppRole role) async {
-    switch (role) {
-      case AppRole.principal:
-        return _principal();
-      case AppRole.administrator:
-        return _admin();
-      case AppRole.accountant:
-        return _finance();
-      case AppRole.teachingStaff:
-        return _staff();
-    }
+    _firstError = null;
+    final data = await switch (role) {
+      AppRole.principal => _principal(),
+      AppRole.administrator => _admin(),
+      AppRole.accountant => _finance(),
+      AppRole.teachingStaff => _staff(),
+    };
+    return _firstError == null ? data : data.withLoadError(_firstError);
+  }
+
+  /// A failed figure shows "—". A 404 means "nothing yet" and isn't an
+  /// error; anything else is remembered so the screen can say why.
+  void _remember(ApiException e) {
+    if (e.statusCode != 404) _firstError ??= e.message;
   }
 
   // ---- Role bundles -------------------------------------------------------
@@ -106,8 +114,8 @@ class DashboardRepository {
       final body = res.data;
       if (body is Map<String, dynamic>) return ClassInfo.fromJson(body);
       return null;
-    } on ApiException {
-
+    } on ApiException catch (e) {
+      _remember(e);
       return null;
     }
   }
@@ -124,7 +132,8 @@ class DashboardRepository {
       final s = body.toString().replaceAll(RegExp(r'[^0-9\-]'), '');
       if (s.isEmpty) return null;
       return int.tryParse(s);
-    } on ApiException {
+    } on ApiException catch (e) {
+      _remember(e);
       // A single failing stat shouldn't blow up the whole dashboard.
       return null;
     }
@@ -141,7 +150,8 @@ class DashboardRepository {
       if (body is num) return body.toDouble();
       if (body is String) return double.tryParse(body.trim());
       return null;
-    } on ApiException {
+    } on ApiException catch (e) {
+      _remember(e);
       return null;
     }
   }
@@ -156,8 +166,8 @@ class DashboardRepository {
             .map(AbsentStudent.fromJson)
             .toList();
       }
-    } on ApiException {
-      // ignore — return empty
+    } on ApiException catch (e) {
+      _remember(e);
     }
     return const [];
   }
@@ -198,8 +208,8 @@ class DashboardRepository {
             .map(FeesTransaction.fromJson)
             .toList();
       }
-    } on ApiException {
-      // ignore
+    } on ApiException catch (e) {
+      _remember(e);
     }
     return const [];
   }
@@ -214,8 +224,8 @@ class DashboardRepository {
             .map(RecentLog.fromJson)
             .toList();
       }
-    } on ApiException {
-      // ignore
+    } on ApiException catch (e) {
+      _remember(e);
     }
     return const [];
   }

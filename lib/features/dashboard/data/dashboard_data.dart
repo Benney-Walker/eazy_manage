@@ -24,6 +24,11 @@ class DashboardData {
   /// Why [classFees] is empty, when the backend said (e.g. no current term).
   final String? classFeesNote;
 
+  /// The backend's message for the first dashboard call that failed for a
+  /// reason other than "nothing yet" (404), e.g. a 403 or 500. The affected
+  /// figures show "—"; the screen shows this message in a banner.
+  final String? loadError;
+
   const DashboardData({
     this.totalStudents,
     this.totalClassStudents,
@@ -38,5 +43,24 @@ class DashboardData {
     this.recentLogs = const [],
     this.classFees = const [],
     this.classFeesNote,
+    this.loadError,
   });
+
+  /// This data with [loadError] set.
+  DashboardData withLoadError(String? message) => DashboardData(
+        totalStudents: totalStudents,
+        totalClassStudents: totalClassStudents,
+        className: className,
+        totalStaff: totalStaff,
+        totalTeachingStaff: totalTeachingStaff,
+        totalFees: totalFees,
+        feesPaid: feesPaid,
+        totalExpenses: totalExpenses,
+        absentStudents: absentStudents,
+        recentTransactions: recentTransactions,
+        recentLogs: recentLogs,
+        classFees: classFees,
+        classFeesNote: classFeesNote,
+        loadError: message,
+      );
 }

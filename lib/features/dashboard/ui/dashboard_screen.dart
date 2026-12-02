@@ -34,8 +34,45 @@ class DashboardScreen extends ConsumerWidget {
           async.when(
             loading: () => _loading(c),
             error: (e, _) => _error(context, ref, c, describeError(e)),
-            data: (data) => _content(context, c, session, data),
+            data: (data) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (data.loadError != null) ...[
+                  _loadErrorBanner(c, data.loadError!,
+                      onRetry: () => ref.invalidate(dashboardProvider)),
+                  const SizedBox(height: AppSpacing.lg),
+                ],
+                _content(context, c, session, data),
+              ],
+            ),
           ),
+        ],
+      ),
+    );
+  }
+
+  /// Some figures failed to load (not just "nothing yet"): say why, in the
+  /// backend's words, and offer a retry. The affected cards show "—".
+  Widget _loadErrorBanner(AppColors c, String message,
+      {required VoidCallback onRetry}) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg, AppSpacing.sm, AppSpacing.sm, AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: c.dangerSubtle,
+        borderRadius: const BorderRadius.all(AppRadius.mdR),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.error_outline_rounded, size: 18, color: c.danger),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              'Some figures couldn\'t be loaded: $message',
+              style: AppTypography.body.copyWith(color: c.danger),
+            ),
+          ),
+          TextButton(onPressed: onRetry, child: const Text('Retry')),
         ],
       ),
     );

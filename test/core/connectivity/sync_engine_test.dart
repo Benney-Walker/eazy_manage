@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:dio/dio.dart';
 import 'package:eazy_manage/core/api/api_client.dart';
 import 'package:eazy_manage/core/api/token_storage.dart';
@@ -8,41 +5,7 @@ import 'package:eazy_manage/core/connectivity/outbox.dart';
 import 'package:eazy_manage/core/connectivity/sync_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Answers each request path with a scripted status code, or throws a
-/// connection error for paths listed in [unreachable]. Records call order.
-class _ScriptedAdapter implements HttpClientAdapter {
-  final Map<String, int> statusByPath;
-  final Set<String> unreachable;
-  final List<String> calls = [];
-
-  _ScriptedAdapter({this.statusByPath = const {}, this.unreachable = const {}});
-
-  @override
-  Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) async {
-    calls.add(options.path);
-    if (unreachable.contains(options.path)) {
-      throw DioException(
-        requestOptions: options,
-        type: DioExceptionType.connectionError,
-      );
-    }
-    final code = statusByPath[options.path] ?? 200;
-    return ResponseBody.fromString(
-      jsonEncode({'message': 'status $code'}),
-      code,
-      headers: {
-        Headers.contentTypeHeader: [Headers.jsonContentType],
-      },
-    );
-  }
-
-  @override
-  void close({bool force = false}) {}
-}
+import '../../support/scripted_adapter.dart';
 
 OutboxEntry _entry(String id, String path) => OutboxEntry(
       id: id,
@@ -55,10 +18,10 @@ OutboxEntry _entry(String id, String path) => OutboxEntry(
 
 void main() {
   late InMemoryOutbox outbox;
-  late _ScriptedAdapter adapter;
+  late ScriptedAdapter adapter;
   late SyncEngine engine;
 
-  Future<void> arrange(_ScriptedAdapter a, List<OutboxEntry> entries) async {
+  Future<void> arrange(ScriptedAdapter a, List<OutboxEntry> entries) async {
     adapter = a;
     final dio = Dio(BaseOptions(
       baseUrl: 'http://test.local/api',
@@ -81,7 +44,7 @@ void main() {
   });
 
   test('drains every entry when the server accepts them', () async {
-    await arrange(_ScriptedAdapter(), [_entry('1', '/a'), _entry('2', '/b')]);
+    await arrange(ScriptedAdapter(), [_entry('1', '/a'), _entry('2', '/b')]);
 
     await engine.drainNow();
 
@@ -95,7 +58,7 @@ void main() {
   test('a rejected entry stays queued but does not block later entries',
       () async {
     await arrange(
-      _ScriptedAdapter(statusByPath: {'/a': 409}),
+      ScriptedAdapter(statusByPath: {'/a': 409}),
       [_entry('1', '/a'), _entry('2', '/b')],
     );
 
@@ -113,7 +76,7 @@ void main() {
   test('a network failure stops the drain and keeps everything queued',
       () async {
     await arrange(
-      _ScriptedAdapter(unreachable: {'/a'}),
+      ScriptedAdapter(unreachable: {'/a'}),
       [_entry('1', '/a'), _entry('2', '/b')],
     );
 
@@ -127,7 +90,7 @@ void main() {
 
   test('a server error (5xx) stops the drain', () async {
     await arrange(
-      _ScriptedAdapter(statusByPath: {'/a': 503}),
+      ScriptedAdapter(statusByPath: {'/a': 503}),
       [_entry('1', '/a'), _entry('2', '/b')],
     );
 
@@ -140,7 +103,7 @@ void main() {
   group('SyncEngine.submit (a save made while online)', () {
     test('sends at once and removes the entry when the server accepts it',
         () async {
-      await arrange(_ScriptedAdapter(), const []);
+      await arrange(ScriptedAdapter(), const []);
 
       final sent = await engine.submit(_entry('1', '/a'), sendNow: true);
 
@@ -150,7 +113,7 @@ void main() {
     });
 
     test('a refusal throws the backend message and keeps nothing', () async {
-      await arrange(_ScriptedAdapter(statusByPath: {'/a': 409}), const []);
+      await arrange(ScriptedAdapter(statusByPath: {'/a': 409}), const []);
 
       await expectLater(
         engine.submit(_entry('1', '/a'), sendNow: true),
@@ -161,7 +124,7 @@ void main() {
     });
 
     test('an unreachable server keeps the entry queued', () async {
-      await arrange(_ScriptedAdapter(statusByPath: {'/a': 503}), const []);
+      await arrange(ScriptedAdapter(statusByPath: {'/a': 503}), const []);
 
       final sent = await engine.submit(_entry('1', '/a'), sendNow: true);
 
@@ -170,7 +133,7 @@ void main() {
     });
 
     test('offline it only queues', () async {
-      await arrange(_ScriptedAdapter(), const []);
+      await arrange(ScriptedAdapter(), const []);
 
       final sent = await engine.submit(_entry('1', '/a'), sendNow: false);
 
@@ -183,7 +146,7 @@ void main() {
   test('a refusal found by a later sync is reported once, with the message',
       () async {
     await arrange(
-      _ScriptedAdapter(statusByPath: {'/a': 409}),
+      ScriptedAdapter(statusByPath: {'/a': 409}),
       [_entry('1', '/a')],
     );
     final reported = <String>[];
