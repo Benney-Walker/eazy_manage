@@ -38,6 +38,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _submit() async {
+    // Enter in the password field still calls this while a sign-in is
+    // running (the button is disabled, the field isn't); send only one.
+    if (_busy) return;
     final staffId = _staffIdCtrl.text.trim();
     final password = _passwordCtrl.text;
 
@@ -80,7 +83,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.xl),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 920, maxHeight: 580),
+            // No height cap: the card sizes to its content, so a long or
+            // multi-line backend message in the banner can't overflow it.
+            // The scroll view handles small windows.
+            constraints: const BoxConstraints(maxWidth: 920),
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: c.surface,
@@ -230,9 +236,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
               AppTextField(
                 label: 'Staff ID',
-                hint: 'e.g. STF100200',
+                // The backend issues staff IDs as ST + number (ST100100, …).
+                hint: 'e.g. ST100100',
                 controller: _staffIdCtrl,
-                onSubmitted: (_) => _submit(),
+                // Enter moves on to the password instead of signing in with
+                // an empty one.
+                onSubmitted: (_) => FocusScope.of(context).nextFocus(),
               ),
               const SizedBox(height: AppSpacing.lg),
 
