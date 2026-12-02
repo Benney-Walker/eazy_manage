@@ -66,6 +66,38 @@ flutter build windows --release   # build/windows/x64/runner/Release/
 flutter build macos --release     # build/macos/Build/Products/Release/
 ```
 
+### Windows installer
+
+The Windows installer is built with [Inno Setup](https://jrsoftware.org/isinfo.php) 6.5 or later. Two files in `installer/` do the work:
+- `eazy_manage.iss` is the installer script.
+- `build_installer.ps1` builds the app and the setup in one go.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File installer\build_installer.ps1
+# options: -OutputDir "D:\path\to\Setups"   -Iscc "<path>\ISCC.exe"   -SkipFlutterBuild
+```
+
+The script:
+1. Reads the version from `pubspec.yaml`. `version: 4.1.1+2` becomes installer version `4.1.1`.
+2. Runs `flutter build windows --release`.
+3. Copies `msvcp140.dll`, `vcruntime140.dll` and `vcruntime140_1.dll` from `System32` next to `eazy_manage.exe`. Without them the app doesn't start on PCs that lack the Visual C++ Redistributable. The build PC needs the x64 redistributable installed; Visual Studio installs it.
+4. Compiles the setup to `build/installer/EazyManageSetup-<version>.exe`, or to `-OutputDir`.
+
+What the installer does:
+- Installs to `Program Files\Eazy Manage` for all users. On a PC where the user isn't an administrator, it offers "Install for me only".
+- Adds a Start menu shortcut and an optional desktop icon. Windows 10 or later, x64 only.
+- **Upgrades in place:** run a newer setup over the old one. It closes the running app, replaces the program files and keeps the user's data. `AppId` in the script ties versions together; **never change it.**
+- **Uninstall** removes the program files only. Data in `%APPDATA%` and the saved sign-in stay: the offline outbox may hold unsynced payments, scores or conduct.
+
+To release a new version:
+1. Bump `version:` in `pubspec.yaml` and `AppInfo.version` (Settings → About).
+2. Run the script.
+3. Test the setup on a clean PC before sending it out.
+
+The setup isn't code-signed yet, so Windows SmartScreen shows "Windows protected your PC". Users click **More info → Run anyway**. Signing needs a code-signing certificate; see the `SignTool` lines in the script.
+
+Inno Setup asks commercial users to buy a licence (since 6.5.0).
+
 ---
 
 ## Architecture
