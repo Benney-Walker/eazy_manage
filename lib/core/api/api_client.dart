@@ -1,57 +1,22 @@
 import 'package:dio/dio.dart';
 
 import 'api_config.dart';
+import 'api_exception.dart';
+import 'api_failure_kind.dart';
 import 'backend_error_message.dart';
+import 'token_refresh_outcome.dart';
+import 'token_refresh_result.dart';
 import 'token_storage.dart';
 import '../logging/app_logger.dart';
 
-enum ApiFailureKind {
-  network,
-  unauthorized,
-  forbidden,
-  server,
-  unknown
-}
-
-class ApiException implements Exception {
-  final String message;
-  final ApiFailureKind kind;
-  final int? statusCode;
-
-  const ApiException(this.message, this.kind, {this.statusCode});
-
-  bool get isSessionExpired => kind == ApiFailureKind.unauthorized;
-
-  @override
-  String toString() => 'ApiException($kind, $statusCode): $message';
-}
+export 'api_exception.dart';
+export 'api_failure_kind.dart';
+export 'token_refresh_outcome.dart';
+export 'token_refresh_result.dart';
 
 typedef OnUnauthorized = void Function(bool refreshTokenRejected);
 
 typedef OnTokenRefreshed = void Function(String newAccessToken);
-
-/// The result of attempting to renew the access token with the refresh token.
-enum TokenRefreshOutcome {
-  /// A new access token was obtained (and persisted).
-  refreshed,
-
-  /// There is no refresh token stored — nothing to renew with.
-  noRefreshToken,
-
-  /// The server rejected the refresh token (401) — the session is truly over.
-  rejected,
-
-  /// A transient failure (offline, timeout, 5xx) — keep the session and retry.
-  unavailable,
-}
-
-class TokenRefreshResult {
-  final TokenRefreshOutcome outcome;
-  final String? token;
-  const TokenRefreshResult(this.outcome, [this.token]);
-
-  bool get ok => outcome == TokenRefreshOutcome.refreshed;
-}
 
 class ApiClient {
   final Dio _dio;
@@ -326,7 +291,6 @@ class ApiClient {
       return const TokenRefreshResult(TokenRefreshOutcome.unavailable);
     }
   }
-
 
   String _defaultMessageFor(int code) {
     return switch (code) {
