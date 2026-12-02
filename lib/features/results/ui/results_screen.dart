@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../../core/api/describe_error.dart';
-import '../../../core/connectivity/connectivity_providers.dart';
 import '../../../core/notification/notifications.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimens.dart';
@@ -119,7 +118,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
     final semesterId = ref.read(resultsSemesterIdProvider);
 
     try {
-      await ref.read(resultsRepositoryProvider).saveScores(
+      final sent = await ref.read(resultsRepositoryProvider).saveScores(
         subjectId: subjectId,
         semesterId: semesterId.toString(),
         rows: _draft,
@@ -129,10 +128,9 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
         _saving = false;
         _dirty = false;
       });
-      final online = ref.read(isOnlineProvider);
-      final msg = online
+      final msg = sent
           ? 'Scores saved.'
-          : 'Scores saved — will sync when back online.';
+          : 'Scores saved on this computer — will sync when the server can be reached.';
       notify(ref, context, action: 'Save scores', message: msg);
     } on ApiException catch (e) {
       notify(ref, context,

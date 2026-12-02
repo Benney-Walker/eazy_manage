@@ -137,6 +137,66 @@ void main() {
     expect((await outbox.pending()).length, 2);
   });
 
+  group('SyncEngine.submit (a save made while online)', () {
+    test('sends at once and removes the entry when the server accepts it',
+        () async {
+      await arrange(_ScriptedAdapter(), const []);
+
+      final sent = await engine.submit(_entry('1', '/a'), sendNow: true);
+
+      expect(sent, isTrue);
+      expect(adapter.calls, ['/a']);
+      expect(await outbox.pending(), isEmpty);
+    });
+
+    test('a refusal throws the backend message and keeps nothing', () async {
+      await arrange(_ScriptedAdapter(statusByPath: {'/a': 409}), const []);
+
+      await expectLater(
+        engine.submit(_entry('1', '/a'), sendNow: true),
+        throwsA(isA<ApiException>()
+            .having((e) => e.message, 'message', 'status 409')),
+      );
+      expect(await outbox.pending(), isEmpty);
+    });
+
+    test('an unreachable server keeps the entry queued', () async {
+      await arrange(_ScriptedAdapter(statusByPath: {'/a': 503}), const []);
+
+      final sent = await engine.submit(_entry('1', '/a'), sendNow: true);
+
+      expect(sent, isFalse);
+      expect((await outbox.pending()).map((e) => e.id), ['1']);
+    });
+
+    test('offline it only queues', () async {
+      await arrange(_ScriptedAdapter(), const []);
+
+      final sent = await engine.submit(_entry('1', '/a'), sendNow: false);
+
+      expect(sent, isFalse);
+      expect(adapter.calls, isEmpty);
+      expect((await outbox.pending()).map((e) => e.id), ['1']);
+    });
+  });
+
+  test('a refusal found by a later sync is reported once, with the message',
+      () async {
+    await arrange(
+      _ScriptedAdapter(statusByPath: {'/a': 409}),
+      [_entry('1', '/a')],
+    );
+    final reported = <String>[];
+    engine.onRefused = (description, message) =>
+        reported.add('$description: $message');
+
+    await engine.drainNow();
+    await engine.drainNow();
+
+    expect(reported, ['entry 1: status 409']);
+    expect((await outbox.pending()).map((e) => e.id), ['1']);
+  });
+
   group('SyncEngine.isTransientFailure', () {
     ApiException ex(ApiFailureKind kind, [int? code]) =>
         ApiException('x', kind, statusCode: code);

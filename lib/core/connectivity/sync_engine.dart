@@ -25,6 +25,20 @@ class SyncEngine {
 
   bool _draining = false;
 
+  /// Entries being sent by [submit] right now. A drain that runs meanwhile
+  /// skips them, so a save is never sent twice.
+  final _sending = <String>{};
+
+  /// Entries already reported through [onRefused], so a refusal that repeats
+  /// on every drain is announced once per app run.
+  final _reportedRefusals = <String>{};
+
+  /// Called when a drain finds that the server refused a queued entry (e.g. a
+  /// payment queued offline that the server rejects later). Gets the entry's
+  /// description and the backend's message. The app shows it in the
+  /// notification bell; Settings → Sync shows it too.
+  void Function(String description, String message)? onRefused;
+
   SyncEngine(this._api, this._outbox) {
     _state = _state.copyWith(pending: _outbox.pendingCount);
     // Keep the pending count fresh as repositories enqueue writes.
@@ -41,6 +55,49 @@ class SyncEngine {
     if (status == NetworkStatus.online) {
       // Fire-and-forget; draining guards against re-entry.
       drainNow();
+    }
+  }
+
+  /// Saves [entry] to the queue and, when [sendNow] is true (the app is
+  /// online), sends it straight away so the user learns the outcome on the
+  /// spot. Returns true when the server accepted it, false when it is left
+  /// queued for a later sync (offline, or the server couldn't be reached).
+  ///
+  /// When the server refuses it (a 4xx such as "Term fees not added"), the
+  /// entry is removed and the [ApiException] is rethrown, so the screen shows
+  /// the backend's message. Nothing is kept: the user fixes the problem and
+  /// saves again, and a refused copy can never go through later as a
+  /// duplicate (Ben, 2026-12-02).
+  Future<bool> submit(OutboxEntry entry, {required bool sendNow}) async {
+    if (!sendNow) {
+      await _outbox.enqueue(entry);
+      return false;
+    }
+    _sending.add(entry.id);
+    try {
+      // Queued first, so a crash mid-request still keeps the save.
+      await _outbox.enqueue(entry);
+      try {
+        await _replay(entry);
+      } on ApiException catch (e) {
+        if (isTransientFailure(e)) {
+          AppLog.w('sync', 'Kept "${entry.description}" queued', e.message);
+          return false;
+        }
+        await _outbox.remove(entry.id);
+        AppLog.w('sync', 'Server refused "${entry.description}" '
+            '(${e.statusCode ?? e.kind.name}) — not saved', e.message);
+        rethrow;
+      } catch (e) {
+        AppLog.e('sync', 'Unexpected error sending "${entry.description}" — '
+            'kept queued', e.toString());
+        return false;
+      }
+      await _outbox.remove(entry.id);
+      _update(_state.copyWith(lastSyncedAt: DateTime.now()));
+      return true;
+    } finally {
+      _sending.remove(entry.id);
     }
   }
 
@@ -72,6 +129,7 @@ class SyncEngine {
 
     try {
       for (final entry in entries) {
+        if (_sending.contains(entry.id)) continue;
         try {
           await _replay(entry);
           await _outbox.remove(entry.id);
@@ -86,6 +144,9 @@ class SyncEngine {
           firstError ??= '${entry.description}: ${e.message}';
           AppLog.w('sync', 'Server rejected "${entry.description}" '
               '(${e.statusCode ?? e.kind.name}) — kept in queue', e.message);
+          if (_reportedRefusals.add(entry.id)) {
+            onRefused?.call(entry.description, e.message);
+          }
         } catch (e) {
           stopped = true;
           firstError ??= 'Unexpected error while syncing.';

@@ -68,10 +68,12 @@ class FinanceRepository {
     return const [];
   }
 
-  /// POST /finance/v1/add-fees-payment — local-first. Returns as soon as the
-  /// write is queued durably; the network push happens in the background.
-  Future<void> addPayment(NewPaymentRequest req) async {
-    await _writer.submit(
+  /// POST /finance/v1/add-fees-payment — local-first. Online, it is sent at
+  /// once: true when the server accepted it; a refusal throws the backend's
+  /// message and nothing is kept. Offline (or the server unreachable) it is
+  /// queued and false is returned.
+  Future<bool> addPayment(NewPaymentRequest req) {
+    return _writer.submit(
       method: OutboxMethod.post,
       path: Endpoints.addFeesPayment,
       description: 'Payment for student ${req.studentId}',
@@ -79,9 +81,9 @@ class FinanceRepository {
     );
   }
 
-  /// PUT /finance/v1/update-payment-details — local-first.
-  Future<void> updatePayment(PaymentRecord record) async {
-    await _writer.submit(
+  /// PUT /finance/v1/update-payment-details — local-first, like [addPayment].
+  Future<bool> updatePayment(PaymentRecord record) {
+    return _writer.submit(
       method: OutboxMethod.put,
       path: Endpoints.updatePaymentDetails,
       description:

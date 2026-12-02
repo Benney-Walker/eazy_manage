@@ -52,11 +52,15 @@ class _ConductEditorSheetState extends ConsumerState<ConductEditorSheet> {
     );
 
     try {
-      await ref.read(conductRepositoryProvider).saveRecord(record);
+      final sent =
+          await ref.read(conductRepositoryProvider).saveRecord(record);
       if (!mounted) return;
-      // Local-first: the write is durably queued (and pushing now if online).
       ref.invalidate(conductRecordsProvider);
-      notify(ref, context, action: 'Save conduct', message: 'Conduct saved.');
+      notify(ref, context,
+          action: 'Save conduct',
+          message: sent
+              ? 'Conduct saved.'
+              : 'Conduct saved on this computer — will sync when the server can be reached.');
       Navigator.of(context).pop();
     } on ApiException catch (e) {
       notify(ref, context,

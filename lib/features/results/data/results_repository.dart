@@ -40,14 +40,16 @@ class ResultsRepository {
   }
 
   /// POST /student/v1/save-scores — a JSON ARRAY of all rows (batch), sent
-  /// local-first. Returns as soon as the batch is queued durably.
-  Future<void> saveScores({
+  /// local-first. Online, it is sent at once: true when the server accepted
+  /// it; a refusal throws the backend's message and nothing is kept. Offline
+  /// it is queued and false is returned.
+  Future<bool> saveScores({
     required String subjectId,
     required String semesterId,
     required List<ScoreRow> rows,
-  }) async {
+  }) {
     final body = rows.map((r) => r.toJson()).toList();
-    await _writer.submit(
+    return _writer.submit(
       method: OutboxMethod.post,
       path: Endpoints.saveScores(subjectId, semesterId),
       description: 'Scores for $subjectId (${rows.length} students)',

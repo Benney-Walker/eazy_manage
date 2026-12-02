@@ -33,10 +33,11 @@ class ConductRepository {
     return const [];
   }
 
-  /// Save one student's conduct record — local-first. Returns as soon as the
-  /// write is queued durably; the network push happens in the background.
-  Future<void> saveRecord(StudentConductRecord record) async {
-    await _writer.submit(
+  /// Save one student's conduct record — local-first. Online, it is sent at
+  /// once: true when the server accepted it; a refusal throws the backend's
+  /// message and nothing is kept. Offline it is queued and false is returned.
+  Future<bool> saveRecord(StudentConductRecord record) {
+    return _writer.submit(
       method: OutboxMethod.put,
       path: Endpoints.saveConductRecord,
       description: 'Conduct for ${record.studentName} (${record.studentId})',

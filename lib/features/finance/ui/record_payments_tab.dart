@@ -278,6 +278,7 @@ class _PaymentEditorState extends ConsumerState<_PaymentEditor> {
 
     final repo = ref.read(financeRepositoryProvider);
     try {
+      final bool sent;
       if (_isEdit) {
         final updated = widget.existing!.copyWith(
           amount: raw,
@@ -287,9 +288,9 @@ class _PaymentEditorState extends ConsumerState<_PaymentEditor> {
               ? widget.existing!.dateOfPayment
               : _iso(_date!),
         );
-        await repo.updatePayment(updated);
+        sent = await repo.updatePayment(updated);
       } else {
-        await repo.addPayment(NewPaymentRequest(
+        sent = await repo.addPayment(NewPaymentRequest(
           studentId: ref.read(financeStudentIdProvider) ?? '',
           levelId: ref.read(financeLevelIdProvider) ?? '',
           semesterId: ref.read(financeSemesterIdProvider) ?? '',
@@ -300,11 +301,10 @@ class _PaymentEditorState extends ConsumerState<_PaymentEditor> {
       }
       if (!mounted) return;
       ref.invalidate(paymentRecordsProvider);
-      final online = ref.read(isOnlineProvider);
       final verb = _isEdit ? 'updated' : 'recorded';
-      final msg = online
+      final msg = sent
           ? 'Payment $verb.'
-          : 'Payment $verb — will sync when back online.';
+          : 'Payment $verb on this computer — will sync when the server can be reached.';
       notify(ref, context,
           action: _isEdit ? 'Update payment' : 'Record payment',
           message: msg);

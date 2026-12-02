@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/api_providers.dart';
 import '../database/app_database.dart';
+import '../notification/notifications.dart';
 import 'connectivity_service.dart';
 import 'drift_outbox.dart';
 import 'local_first_writer.dart';
@@ -80,6 +81,12 @@ final syncEngineProvider = Provider<SyncEngine>((ref) {
   );
   ref.onDispose(engine.dispose);
 
+  // A save queued offline that the server refuses later goes to the bell
+  // with the backend's message (Settings → Sync shows it too).
+  engine.onRefused = (description, message) => ref
+      .read(notificationsProvider.notifier)
+      .add(action: 'Sync: $description', message: message, isError: true);
+
   // Bind connectivity → engine: whenever the status changes, tell the engine,
   // so becoming online triggers an automatic drain.
   ref.listen<NetworkStatus>(networkStatusProvider, (_, next) {
@@ -105,7 +112,6 @@ final syncStateProvider = StreamProvider<SyncState>((ref) {
 /// pushes to the backend now if online — otherwise it drains on reconnect.
 final localFirstWriterProvider = Provider<LocalFirstWriter>((ref) {
   return LocalFirstWriter(
-    outbox: ref.watch(outboxProvider),
     engine: ref.watch(syncEngineProvider),
     isOnline: () => ref.read(isOnlineProvider),
   );
