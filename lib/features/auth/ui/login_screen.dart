@@ -107,7 +107,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _brandPanel(c),
-                      Expanded(child: _formPanel(c)),
+                      Expanded(child: _formPanel(c, banner)),
                     ],
                   ),
                 ),
@@ -211,7 +211,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   // ---- Right: login form --------------------------------------------------
-  Widget _formPanel(AppColors c) {
+  /// [banner] is the message to show above the button (computed in build:
+  /// this screen's error, else the backend's sign-out reason), or null.
+  Widget _formPanel(AppColors c, String? banner) {
     return Container(
       color: c.surface,
       padding: const EdgeInsets.symmetric(
