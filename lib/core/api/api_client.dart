@@ -14,7 +14,11 @@ export 'api_failure_kind.dart';
 export 'token_refresh_outcome.dart';
 export 'token_refresh_result.dart';
 
-typedef OnUnauthorized = void Function(bool refreshTokenRejected);
+/// Called when a request ends the session. [message] is the backend's text
+/// for the 401 (e.g. "Session expired. Login again"), shown on the login
+/// screen so the user knows why they were signed out.
+typedef OnUnauthorized = void Function(
+    bool refreshTokenRejected, String message);
 
 typedef OnTokenRefreshed = void Function(String newAccessToken);
 
@@ -220,14 +224,14 @@ class ApiClient {
           // Only a rejected refresh (the refresh token itself got a 401) is a
           // genuine dead session that should clear storage.
           onUnauthorized?.call(
-              refresh.outcome == TokenRefreshOutcome.rejected);
+              refresh.outcome == TokenRefreshOutcome.rejected, message);
         }
         throw ApiException(message, ApiFailureKind.unauthorized,
             statusCode: code);
       }
       // Already retried with a fresh token and still 401 — that's an
       // access-token rejection, not a refresh-token rejection, so don't clear.
-      if (triggerLogoutOn401) onUnauthorized?.call(false);
+      if (triggerLogoutOn401) onUnauthorized?.call(false, message);
       throw ApiException(message, ApiFailureKind.unauthorized, statusCode: code);
     }
     if (code == 403) {

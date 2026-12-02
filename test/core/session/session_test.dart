@@ -49,4 +49,19 @@ void main() {
       expect(session('   ').initials, '?');
     });
   });
+
+  group('AuthState.notice', () {
+    test('carries the reason the app signed the user out', () {
+      const state =
+          AuthState.unauthenticated(notice: 'Session expired. Login again');
+
+      expect(state.isAuthenticated, isFalse);
+      expect(state.notice, 'Session expired. Login again');
+    });
+
+    test('is empty after a normal start or sign-out', () {
+      expect(const AuthState.unauthenticated().notice, isNull);
+      expect(const AuthState.unknown().notice, isNull);
+    });
+  });
 }

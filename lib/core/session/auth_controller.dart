@@ -139,14 +139,14 @@ class AuthController extends Notifier<AuthState> {
     await ref.read(referenceCacheProvider).clearAll();
   }
 
-  void _onUnauthorized(bool refreshTokenRejected) {
-
+  void _onUnauthorized(bool refreshTokenRejected, String message) {
     _api.clearCredentials();
     if (refreshTokenRejected) {
       _repo.signOut();
       _clearLocalState();
     }
-    state = const AuthState.unauthenticated();
+    // The login screen shows the backend's reason.
+    state = AuthState.unauthenticated(notice: message);
   }
 
   /// The session to restore, or null when the stored roles hold nothing

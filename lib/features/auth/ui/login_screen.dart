@@ -26,6 +26,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _busy = false;
   String? _error;
 
+  /// Set once the user tries to sign in; from then on the sign-out reason
+  /// (AuthState.notice) is no longer shown.
+  bool _attempted = false;
+
   @override
   void dispose() {
     _staffIdCtrl.dispose();
@@ -45,6 +49,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     setState(() {
       _busy = true;
       _error = null;
+      _attempted = true;
     });
 
     final err = await ref
@@ -64,6 +69,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
+    // An error from this screen, else why the app signed the user out (the
+    // backend's message, e.g. "Session expired. Login again").
+    final banner =
+        _error ?? (_attempted ? null : ref.watch(authProvider).notice);
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -246,9 +255,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
               ),
 
-              if (_error != null) ...[
+              if (banner != null) ...[
                 const SizedBox(height: AppSpacing.lg),
-                _errorBanner(c, _error!),
+                _errorBanner(c, banner),
               ],
 
               const SizedBox(height: AppSpacing.xl),
