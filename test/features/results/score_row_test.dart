@@ -41,6 +41,16 @@ void main() {
     });
   });
 
+  test('ScoreRow.toJson refuses a mark that is not a number', () {
+    const row = ScoreRow(
+      studentId: 'STD1',
+      studentName: 'Ama Mensah',
+      examScore: '8.0.1',
+    );
+
+    expect(row.toJson, throwsFormatException);
+  });
+
   group('ScoreRow.fromJson', () {
     test('shows numbers from the backend without a trailing .0', () {
       final row = ScoreRow.fromJson({
@@ -55,9 +65,21 @@ void main() {
 
       expect(row.classTest1Score, '25');
       expect(row.groupWorkScore, '12.5');
-      expect(row.classTest2Score, '0');
+      expect(row.classTest2Score, '');
       expect(row.projectScore, '18');
       expect(row.examScore, '70');
+    });
+
+    test('shows 0 (no mark saved yet) as an empty cell', () {
+      final row = ScoreRow.fromJson({
+        'studentId': 'STD1',
+        'studentName': 'AMA MENSAH',
+        'classTest1Score': 0.0,
+        'examScore': '0',
+      });
+
+      expect(row.classTest1Score, '');
+      expect(row.examScore, '');
     });
 
     test('still reads strings and treats null as blank', () {

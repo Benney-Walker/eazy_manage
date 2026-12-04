@@ -82,12 +82,12 @@ class ScoreRow {
   Map<String, dynamic> toJson() => {
         'studentId': studentId,
         'studentName': studentName,
-        'classTest1Score': _ct1,
-        'groupWorkScore': _gw,
-        'classTest2Score': _ct2,
-        'projectScore': _project,
+        'classTest1Score': _markForSave(classTest1Score),
+        'groupWorkScore': _markForSave(groupWorkScore),
+        'classTest2Score': _markForSave(classTest2Score),
+        'projectScore': _markForSave(projectScore),
         'classScore': _toOneDecimal(classScore),
-        'examScore': _exam,
+        'examScore': _markForSave(examScore),
         'calculatedExamScore': _toOneDecimal(calculatedExamScore),
       };
 
@@ -110,6 +110,17 @@ class ScoreRow {
 
   static double _parse(String s) => double.tryParse(s.trim()) ?? 0;
 
+  /// A cell's mark for the save body: an empty cell is 0. The screen refuses
+  /// marks that aren't numbers before saving, so one that gets here throws a
+  /// [FormatException] instead of being sent as 0.
+  static double _markForSave(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) {
+      return 0;
+    }
+    return double.parse(trimmed);
+  }
+
   static const int _tenths = 10;
 
   /// Rounds like the backend's ScoreRules (one decimal place).
@@ -118,15 +129,20 @@ class ScoreRow {
 
   /// A mark from the load response as the text shown in its cell. The
   /// backend sends numbers (`12.0`, `12.5`); whole numbers are shown without
-  /// the decimal. Strings from older backends are kept as they are, and null
-  /// becomes blank.
+  /// the decimal. It sends 0 both for "no mark saved yet" and for a saved 0,
+  /// so 0 is shown as an empty cell, ready to type into; an empty cell is
+  /// saved as 0 again. Strings from older backends are kept as they are, and
+  /// null becomes blank.
   static String _clean(dynamic value) {
     if (value is num) {
+      if (value == 0) {
+        return '';
+      }
       final isWhole = value == value.roundToDouble();
       return isWhole ? value.toInt().toString() : value.toString();
     }
     final text = (value ?? '').toString().trim();
-    if (text.toLowerCase() == 'null') {
+    if (text.toLowerCase() == 'null' || double.tryParse(text) == 0) {
       return '';
     }
     return text;

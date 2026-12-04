@@ -113,13 +113,15 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
       _error = null;
     });
 
-    final subjectId = ref.read(subjectScoresProvider).asData?.value?.subjectId ??
-        '';
+    final sheet = ref.read(subjectScoresProvider).asData?.value;
+    final subjectId = sheet?.subjectId ?? '';
+    final subjectName = sheet?.subjectName ?? '';
     final semesterId = ref.read(resultsSemesterIdProvider);
 
     try {
       final sent = await ref.read(resultsRepositoryProvider).saveScores(
         subjectId: subjectId,
+        subjectName: subjectName,
         semesterId: semesterId.toString(),
         rows: _draft,
       );
