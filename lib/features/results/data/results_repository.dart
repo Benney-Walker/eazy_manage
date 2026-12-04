@@ -39,20 +39,26 @@ class ResultsRepository {
     return SubjectScores(subjectId: subjectId, subjectName: '', rows: const []);
   }
 
-  /// POST /student/v1/save-scores — a JSON ARRAY of all rows (batch), sent
-  /// local-first. Online, it is sent at once: true when the server accepted
-  /// it; a refusal throws the backend's message and nothing is kept. Offline
-  /// it is queued and false is returned.
+  /// POST /student/v1/save-scores/{subjectId}/{semesterId} — a JSON array of
+  /// every row (see [ScoreRow.toJson]); empty 200. Sent local-first. Online,
+  /// it is sent at once: true when the server accepted it; a refusal (400 for
+  /// a mark above its maximum, 403, 404, 409) throws the backend's message
+  /// and nothing is kept. Offline it is queued and false is returned.
+  ///
+  /// [subjectName] labels the queued save in Settings and the notification
+  /// bell; the id is used when the name is unknown.
   Future<bool> saveScores({
     required String subjectId,
+    required String subjectName,
     required String semesterId,
     required List<ScoreRow> rows,
   }) {
     final body = rows.map((r) => r.toJson()).toList();
+    final subjectLabel = subjectName.trim().isEmpty ? subjectId : subjectName;
     return _writer.submit(
       method: OutboxMethod.post,
       path: Endpoints.saveScores(subjectId, semesterId),
-      description: 'Scores for $subjectId (${rows.length} students)',
+      description: 'Scores for $subjectLabel (${rows.length} students)',
       body: body,
     );
   }
