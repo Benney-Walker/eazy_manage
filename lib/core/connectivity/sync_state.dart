@@ -5,8 +5,9 @@ class SyncState {
   final SyncPhase phase;
   final int pending;
 
-  /// Entries the server rejected outright (4xx) on the last drain. They stay
-  /// queued — nothing is dropped silently — but no longer block later writes.
+  /// Entries the server rejected outright (4xx) on the last drain that are
+  /// still queued. They don't block later writes, and each is removed (with a
+  /// notification) once refused SyncEngine.maxRefusals times.
   final int rejected;
   final DateTime? lastSyncedAt;
   final String? lastError;

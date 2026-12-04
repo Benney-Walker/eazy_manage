@@ -81,11 +81,13 @@ final syncEngineProvider = Provider<SyncEngine>((ref) {
   );
   ref.onDispose(engine.dispose);
 
-  // A save queued offline that the server refuses later goes to the bell
-  // with the backend's message (Settings → Sync shows it too).
-  engine.onRefused = (description, message) => ref
-      .read(notificationsProvider.notifier)
-      .add(action: 'Sync: $description', message: message, isError: true);
+  // Every refusal of a save queued offline goes to the bell with the
+  // backend's message and the count; the last one says it was removed.
+  engine.onRefused = (refusal) => ref.read(notificationsProvider.notifier).add(
+        action: 'Sync: ${refusal.description}',
+        message: refusal.notificationMessage,
+        isError: true,
+      );
 
   // Bind connectivity → engine: whenever the status changes, tell the engine,
   // so becoming online triggers an automatic drain.

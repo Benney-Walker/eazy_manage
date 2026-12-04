@@ -70,7 +70,7 @@ void main() {
     expect(engine.state.phase, SyncPhase.error);
     expect(engine.state.rejected, 1);
     expect(engine.state.pending, 1);
-    expect(engine.state.lastError, contains('rejected by the server'));
+    expect(engine.state.lastError, contains('refused by the server'));
   });
 
   test('a network failure stops the drain and keeps everything queued',
@@ -143,20 +143,57 @@ void main() {
     });
   });
 
-  test('a refusal found by a later sync is reported once, with the message',
+  test('every refusal found by a sync is reported with the message and count',
       () async {
     await arrange(
       ScriptedAdapter(statusByPath: {'/a': 409}),
       [_entry('1', '/a')],
     );
     final reported = <String>[];
-    engine.onRefused = (description, message) =>
-        reported.add('$description: $message');
+    engine.onRefused = (refusal) => reported.add(
+        '${refusal.description}: ${refusal.message} (${refusal.refusalCount})');
 
     await engine.drainNow();
     await engine.drainNow();
 
-    expect(reported, ['entry 1: status 409']);
+    expect(reported, ['entry 1: status 409 (1)', 'entry 1: status 409 (2)']);
+    expect((await outbox.pending()).map((e) => e.id), ['1']);
+    expect(engine.state.rejected, 1);
+  });
+
+  test('an entry refused three times is removed and reported as removed',
+      () async {
+    await arrange(
+      ScriptedAdapter(statusByPath: {'/a': 400}),
+      [_entry('1', '/a'), _entry('2', '/b')],
+    );
+    final refusals = <SyncRefusal>[];
+    engine.onRefused = refusals.add;
+
+    for (var sync = 0; sync < SyncEngine.maxRefusals; sync++) {
+      await engine.drainNow();
+    }
+
+    expect(await outbox.pending(), isEmpty);
+    expect(refusals.map((r) => r.removed), [false, false, true]);
+    expect(refusals.last.notificationMessage, contains('Removed'));
+    expect(engine.state.rejected, 0);
+    expect(engine.state.lastError, contains('removed after 3 refusals'));
+  });
+
+  test('server outages do not count as refusals', () async {
+    await arrange(
+      ScriptedAdapter(statusByPath: {'/a': 503}),
+      [_entry('1', '/a')],
+    );
+    final refusals = <SyncRefusal>[];
+    engine.onRefused = refusals.add;
+
+    for (var sync = 0; sync < SyncEngine.maxRefusals + 1; sync++) {
+      await engine.drainNow();
+    }
+
+    expect(refusals, isEmpty);
     expect((await outbox.pending()).map((e) => e.id), ['1']);
   });
 

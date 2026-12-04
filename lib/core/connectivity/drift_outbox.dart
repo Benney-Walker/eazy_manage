@@ -45,6 +45,9 @@ class DriftOutbox implements Outbox {
     await _db.clearOutbox();
   }
 
+  @override
+  Future<int> recordRefusal(String id) => _db.recordOutboxRefusal(id);
+
   // ---- Mapping ----
 
   OutboxEntry _toEntry(OutboxRow r) => OutboxEntry(
@@ -66,5 +69,6 @@ class DriftOutbox implements Outbox {
     description: e.description,
     queuedAt: e.queuedAt,
     body: e.body == null ? null : jsonEncode(e.body),
+    refusalCount: 0,
   );
 }
