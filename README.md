@@ -90,7 +90,7 @@ What the installer does:
 - **Uninstall** removes the program files only. Data in `%APPDATA%` and the saved sign-in stay: the offline outbox may hold unsynced payments, scores or conduct.
 
 To release a new version:
-1. Bump `version:` in `pubspec.yaml` and `AppInfo.version` (Settings → About).
+1. Bump `version:` in `pubspec.yaml` (raise the `+build` number every release). Settings → About reads the version from the built app, so nothing else needs editing.
 2. Run the script.
 3. Test the setup on a clean PC before sending it out.
 

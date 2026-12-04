@@ -5,6 +5,7 @@ import '../../../core/connectivity/connectivity_providers.dart';
 import '../../../core/connectivity/connectivity_service.dart';
 import '../../../core/connectivity/sync_engine.dart';
 import '../../../core/constants/app_info.dart';
+import '../../../core/constants/app_version_provider.dart';
 import '../../../core/session/session.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimens.dart';
@@ -372,17 +373,21 @@ class _ConnectivitySection extends ConsumerWidget {
 
 // ---- About -----------------------------------------------------------------
 
-class _AboutSection extends StatelessWidget {
+class _AboutSection extends ConsumerWidget {
   const _AboutSection();
 
+  static const String _loadingVersion = '…';
+
   @override
-  Widget build(BuildContext context) {
-    return const _Section(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final version =
+        ref.watch(appVersionProvider).valueOrNull ?? _loadingVersion;
+    return _Section(
       title: 'About',
       child: Column(
         children: [
-          _Row('Version', AppInfo.version),
-          _Row('Developed by', AppInfo.developer),
+          _Row('Version', version),
+          const _Row('Developed by', AppInfo.developer),
         ],
       ),
     );
