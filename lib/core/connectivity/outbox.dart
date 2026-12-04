@@ -1,27 +1,10 @@
 import 'dart:async';
 
-enum OutboxMethod { post, put, delete }
+import 'outbox_entry.dart';
 
-class OutboxEntry {
-  final String id;
-  final OutboxMethod method;
-  final String path;
-
-  final Object? body;
-
-  final String description;
-
-  final DateTime queuedAt;
-
-  const OutboxEntry({
-    required this.id,
-    required this.method,
-    required this.path,
-    required this.description,
-    required this.queuedAt,
-    this.body,
-  });
-}
+export 'in_memory_outbox.dart';
+export 'outbox_entry.dart';
+export 'outbox_method.dart';
 
 abstract class Outbox {
   /// All currently queued entries, oldest first.
@@ -38,43 +21,9 @@ abstract class Outbox {
   Future<void> remove(String id);
 
   Future<void> clear();
-}
 
-class InMemoryOutbox implements Outbox {
-  final List<OutboxEntry> _entries = [];
-  final _countController = StreamController<int>.broadcast();
-
-  @override
-  Future<List<OutboxEntry>> pending() async =>
-      List.unmodifiable(_entries);
-
-  @override
-  int get pendingCount => _entries.length;
-
-  @override
-  Stream<int> get pendingCountStream => _countController.stream;
-
-  @override
-  Future<void> enqueue(OutboxEntry entry) async {
-    _entries.add(entry);
-    _emit();
-  }
-
-  @override
-  Future<void> remove(String id) async {
-    _entries.removeWhere((e) => e.id == id);
-    _emit();
-  }
-
-  @override
-  Future<void> clear() async {
-    _entries.clear();
-    _emit();
-  }
-
-  void _emit() {
-    if (!_countController.isClosed) _countController.add(_entries.length);
-  }
-
-  void dispose() => _countController.close();
+  /// Records that the server refused the entry with [id] once more and
+  /// returns its refusal count so far (0 when the entry is not queued).
+  /// The count is kept with the entry, so it survives a restart.
+  Future<int> recordRefusal(String id);
 }

@@ -5,9 +5,11 @@ import '../logging/app_logger.dart';
 import 'connectivity_service.dart';
 import 'outbox.dart';
 import 'sync_phase.dart';
+import 'sync_refusal.dart';
 import 'sync_state.dart';
 
 export 'sync_phase.dart';
+export 'sync_refusal.dart';
 export 'sync_state.dart';
 
 /// Drains the [Outbox] against the API. Draining happens:
@@ -17,6 +19,11 @@ export 'sync_state.dart';
 /// The engine reports progress through an [onState] stream so the UI can show
 /// syncing / pending count / last error without owning any of this logic.
 class SyncEngine {
+  /// A queued save that syncs find refused this many times is removed from
+  /// the queue, with a notification (Ben, 2026-12-04). Before, refused saves
+  /// stayed queued forever and were retried on every sync.
+  static const int maxRefusals = 3;
+
   final ApiClient _api;
   final Outbox _outbox;
 
@@ -29,15 +36,10 @@ class SyncEngine {
   /// skips them, so a save is never sent twice.
   final _sending = <String>{};
 
-  /// Entries already reported through [onRefused], so a refusal that repeats
-  /// on every drain is announced once per app run.
-  final _reportedRefusals = <String>{};
-
-  /// Called when a drain finds that the server refused a queued entry (e.g. a
-  /// payment queued offline that the server rejects later). Gets the entry's
-  /// description and the backend's message. The app shows it in the
-  /// notification bell; Settings → Sync shows it too.
-  void Function(String description, String message)? onRefused;
+  /// Called each time a drain finds that the server refused a queued entry
+  /// (e.g. a payment queued offline that the server rejects later), including
+  /// the refusal that removes it. The app shows it in the notification bell.
+  void Function(SyncRefusal refusal)? onRefused;
 
   SyncEngine(this._api, this._outbox) {
     _state = _state.copyWith(pending: _outbox.pendingCount);
@@ -108,9 +110,11 @@ class SyncEngine {
   ///  - transient (offline, timeout, 5xx, session/refresh trouble): stop the
   ///    drain so we don't hammer a down server; everything stays queued.
   ///  - permanent (the server answered 4xx — validation, conflict, forbidden,
-  ///    not found): keep the entry queued so nothing is lost silently, record
-  ///    it as rejected, and carry on with the rest. One bad record must not
-  ///    block every payment queued after it.
+  ///    not found): count the refusal against the entry and carry on with the
+  ///    rest, so one bad record never blocks the payments queued after it.
+  ///    Below [maxRefusals] the entry stays queued for the next sync; at
+  ///    [maxRefusals] it is removed. Every refusal is announced through
+  ///    [onRefused], so nothing is dropped silently.
   Future<void> drainNow() async {
     if (_draining) return;
     final entries = await _outbox.pending();
@@ -125,6 +129,7 @@ class SyncEngine {
 
     var stopped = false;
     var rejected = 0;
+    var removed = 0;
     String? firstError;
 
     try {
@@ -140,13 +145,18 @@ class SyncEngine {
             AppLog.w('sync', 'Sync paused at "${entry.description}"', e.message);
             break;
           }
-          rejected++;
           firstError ??= '${entry.description}: ${e.message}';
-          AppLog.w('sync', 'Server rejected "${entry.description}" '
-              '(${e.statusCode ?? e.kind.name}) — kept in queue', e.message);
-          if (_reportedRefusals.add(entry.id)) {
-            onRefused?.call(entry.description, e.message);
+          final refusal = await _tryCountRefusal(entry, e);
+          if (refusal == null) {
+            stopped = true;
+            break;
           }
+          if (refusal.removed) {
+            removed++;
+          } else {
+            rejected++;
+          }
+          onRefused?.call(refusal);
         } catch (e) {
           stopped = true;
           firstError ??= 'Unexpected error while syncing.';
@@ -161,15 +171,14 @@ class SyncEngine {
 
     final pending = (await _outbox.pending()).length;
 
-    if (stopped || rejected > 0) {
+    if (stopped || rejected > 0 || removed > 0) {
       _update(_state.copyWith(
         phase: SyncPhase.error,
         pending: pending,
         rejected: rejected,
-        lastError: rejected > 0 && !stopped
-            ? '$rejected change(s) were rejected by the server and remain '
-                'queued. First: $firstError'
-            : firstError,
+        lastError: stopped
+            ? firstError
+            : _refusalSummary(rejected, removed, firstError),
       ));
     } else {
       _update(_state.copyWith(
@@ -180,6 +189,52 @@ class SyncEngine {
         clearError: true,
       ));
     }
+  }
+
+  /// [_countRefusal], or null when the queue itself couldn't be updated; the
+  /// drain then stops and the entry is tried again on the next sync.
+  Future<SyncRefusal?> _tryCountRefusal(
+      OutboxEntry entry, ApiException e) async {
+    try {
+      return await _countRefusal(entry, e);
+    } catch (storageError) {
+      AppLog.e('sync', 'Could not record the refusal of "${entry.description}"',
+          storageError.toString());
+      return null;
+    }
+  }
+
+  /// Counts one more refusal of [entry] and removes it at [maxRefusals].
+  Future<SyncRefusal> _countRefusal(OutboxEntry entry, ApiException e) async {
+    final status = e.statusCode ?? e.kind.name;
+    final count = await _outbox.recordRefusal(entry.id);
+    final refusal = SyncRefusal(
+      description: entry.description,
+      message: e.message,
+      refusalCount: count,
+      maxRefusals: maxRefusals,
+    );
+    if (refusal.removed) {
+      await _outbox.remove(entry.id);
+      AppLog.w('sync', 'Removed "${entry.description}" after $count refusals '
+          '($status)', e.message);
+    } else {
+      AppLog.w('sync', 'Server refused "${entry.description}" ($status) — '
+          'refusal $count of $maxRefusals, kept in queue', e.message);
+    }
+    return refusal;
+  }
+
+  static String _refusalSummary(int rejected, int removed, String? first) {
+    final parts = <String>[
+      if (rejected > 0)
+        '$rejected change(s) were refused by the server and stay queued until '
+            'refused $maxRefusals times',
+      if (removed > 0)
+        '$removed change(s) were removed after $maxRefusals refusals '
+            '(see notifications)',
+    ];
+    return '${parts.join('; ')}. First: $first';
   }
 
   /// Whether [e] is worth retrying later (as opposed to a permanent rejection

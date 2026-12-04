@@ -23,6 +23,10 @@ class OutboxRows extends Table {
 
   DateTimeColumn get queuedAt => dateTime()();
 
+  /// Times a sync found the server refusing this entry. The sync engine
+  /// removes the entry when this reaches SyncEngine.maxRefusals.
+  IntColumn get refusalCount => integer().withDefault(const Constant(0))();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -34,8 +38,22 @@ class AppDatabase extends _$AppDatabase {
   /// Test/alternate constructor allowing an injected executor.
   AppDatabase.forExecutor(super.executor);
 
+  /// Schema 2 added [OutboxRows.refusalCount].
+  static const int _refusalCountSchemaVersion = 2;
+
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => _refusalCountSchemaVersion;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (migrator) => migrator.createAll(),
+        onUpgrade: (migrator, from, to) async {
+          if (from < _refusalCountSchemaVersion) {
+            // Entries queued by older versions start at 0 refusals.
+            await migrator.addColumn(outboxRows, outboxRows.refusalCount);
+          }
+        },
+      );
 
   // ---- Outbox queries ----
 
@@ -52,6 +70,21 @@ class AppDatabase extends _$AppDatabase {
       (delete(outboxRows)..where((t) => t.id.equals(id))).go();
 
   Future<void> clearOutbox() => delete(outboxRows).go();
+
+  /// Adds one to the entry's refusal count and returns the new count, or 0
+  /// when the entry is no longer queued.
+  Future<int> recordOutboxRefusal(String id) {
+    return transaction(() async {
+      await (update(outboxRows)..where((t) => t.id.equals(id))).write(
+        OutboxRowsCompanion.custom(
+          refusalCount: outboxRows.refusalCount + const Constant(1),
+        ),
+      );
+      final row = await (select(outboxRows)..where((t) => t.id.equals(id)))
+          .getSingleOrNull();
+      return row?.refusalCount ?? 0;
+    });
+  }
 
   Stream<int> watchOutboxCount() {
     final countExp = outboxRows.id.count();

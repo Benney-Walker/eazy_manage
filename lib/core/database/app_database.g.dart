@@ -68,6 +68,18 @@ class $OutboxRowsTable extends OutboxRows
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _refusalCountMeta = const VerificationMeta(
+    'refusalCount',
+  );
+  @override
+  late final GeneratedColumn<int> refusalCount = GeneratedColumn<int>(
+    'refusal_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -76,6 +88,7 @@ class $OutboxRowsTable extends OutboxRows
     body,
     description,
     queuedAt,
+    refusalCount,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -133,6 +146,15 @@ class $OutboxRowsTable extends OutboxRows
     } else if (isInserting) {
       context.missing(_queuedAtMeta);
     }
+    if (data.containsKey('refusal_count')) {
+      context.handle(
+        _refusalCountMeta,
+        refusalCount.isAcceptableOrUnknown(
+          data['refusal_count']!,
+          _refusalCountMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -166,6 +188,10 @@ class $OutboxRowsTable extends OutboxRows
         DriftSqlType.dateTime,
         data['${effectivePrefix}queued_at'],
       )!,
+      refusalCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}refusal_count'],
+      )!,
     );
   }
 
@@ -187,6 +213,10 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
   final String? body;
   final String description;
   final DateTime queuedAt;
+
+  /// Times a sync found the server refusing this entry. The sync engine
+  /// removes the entry when this reaches SyncEngine.maxRefusals.
+  final int refusalCount;
   const OutboxRow({
     required this.id,
     required this.method,
@@ -194,6 +224,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
     this.body,
     required this.description,
     required this.queuedAt,
+    required this.refusalCount,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -206,6 +237,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
     }
     map['description'] = Variable<String>(description);
     map['queued_at'] = Variable<DateTime>(queuedAt);
+    map['refusal_count'] = Variable<int>(refusalCount);
     return map;
   }
 
@@ -217,6 +249,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
       body: body == null && nullToAbsent ? const Value.absent() : Value(body),
       description: Value(description),
       queuedAt: Value(queuedAt),
+      refusalCount: Value(refusalCount),
     );
   }
 
@@ -232,6 +265,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
       body: serializer.fromJson<String?>(json['body']),
       description: serializer.fromJson<String>(json['description']),
       queuedAt: serializer.fromJson<DateTime>(json['queuedAt']),
+      refusalCount: serializer.fromJson<int>(json['refusalCount']),
     );
   }
   @override
@@ -244,6 +278,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
       'body': serializer.toJson<String?>(body),
       'description': serializer.toJson<String>(description),
       'queuedAt': serializer.toJson<DateTime>(queuedAt),
+      'refusalCount': serializer.toJson<int>(refusalCount),
     };
   }
 
@@ -254,6 +289,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
     Value<String?> body = const Value.absent(),
     String? description,
     DateTime? queuedAt,
+    int? refusalCount,
   }) => OutboxRow(
     id: id ?? this.id,
     method: method ?? this.method,
@@ -261,6 +297,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
     body: body.present ? body.value : this.body,
     description: description ?? this.description,
     queuedAt: queuedAt ?? this.queuedAt,
+    refusalCount: refusalCount ?? this.refusalCount,
   );
   OutboxRow copyWithCompanion(OutboxRowsCompanion data) {
     return OutboxRow(
@@ -272,6 +309,9 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
           ? data.description.value
           : this.description,
       queuedAt: data.queuedAt.present ? data.queuedAt.value : this.queuedAt,
+      refusalCount: data.refusalCount.present
+          ? data.refusalCount.value
+          : this.refusalCount,
     );
   }
 
@@ -283,14 +323,15 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
           ..write('path: $path, ')
           ..write('body: $body, ')
           ..write('description: $description, ')
-          ..write('queuedAt: $queuedAt')
+          ..write('queuedAt: $queuedAt, ')
+          ..write('refusalCount: $refusalCount')
           ..write(')'))
         .toString();
   }
 
   @override
   int get hashCode =>
-      Object.hash(id, method, path, body, description, queuedAt);
+      Object.hash(id, method, path, body, description, queuedAt, refusalCount);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -300,7 +341,8 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
           other.path == this.path &&
           other.body == this.body &&
           other.description == this.description &&
-          other.queuedAt == this.queuedAt);
+          other.queuedAt == this.queuedAt &&
+          other.refusalCount == this.refusalCount);
 }
 
 class OutboxRowsCompanion extends UpdateCompanion<OutboxRow> {
@@ -310,6 +352,7 @@ class OutboxRowsCompanion extends UpdateCompanion<OutboxRow> {
   final Value<String?> body;
   final Value<String> description;
   final Value<DateTime> queuedAt;
+  final Value<int> refusalCount;
   final Value<int> rowid;
   const OutboxRowsCompanion({
     this.id = const Value.absent(),
@@ -318,6 +361,7 @@ class OutboxRowsCompanion extends UpdateCompanion<OutboxRow> {
     this.body = const Value.absent(),
     this.description = const Value.absent(),
     this.queuedAt = const Value.absent(),
+    this.refusalCount = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   OutboxRowsCompanion.insert({
@@ -327,6 +371,7 @@ class OutboxRowsCompanion extends UpdateCompanion<OutboxRow> {
     this.body = const Value.absent(),
     this.description = const Value.absent(),
     required DateTime queuedAt,
+    this.refusalCount = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        method = Value(method),
@@ -339,6 +384,7 @@ class OutboxRowsCompanion extends UpdateCompanion<OutboxRow> {
     Expression<String>? body,
     Expression<String>? description,
     Expression<DateTime>? queuedAt,
+    Expression<int>? refusalCount,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -348,6 +394,7 @@ class OutboxRowsCompanion extends UpdateCompanion<OutboxRow> {
       if (body != null) 'body': body,
       if (description != null) 'description': description,
       if (queuedAt != null) 'queued_at': queuedAt,
+      if (refusalCount != null) 'refusal_count': refusalCount,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -359,6 +406,7 @@ class OutboxRowsCompanion extends UpdateCompanion<OutboxRow> {
     Value<String?>? body,
     Value<String>? description,
     Value<DateTime>? queuedAt,
+    Value<int>? refusalCount,
     Value<int>? rowid,
   }) {
     return OutboxRowsCompanion(
@@ -368,6 +416,7 @@ class OutboxRowsCompanion extends UpdateCompanion<OutboxRow> {
       body: body ?? this.body,
       description: description ?? this.description,
       queuedAt: queuedAt ?? this.queuedAt,
+      refusalCount: refusalCount ?? this.refusalCount,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -393,6 +442,9 @@ class OutboxRowsCompanion extends UpdateCompanion<OutboxRow> {
     if (queuedAt.present) {
       map['queued_at'] = Variable<DateTime>(queuedAt.value);
     }
+    if (refusalCount.present) {
+      map['refusal_count'] = Variable<int>(refusalCount.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -408,6 +460,7 @@ class OutboxRowsCompanion extends UpdateCompanion<OutboxRow> {
           ..write('body: $body, ')
           ..write('description: $description, ')
           ..write('queuedAt: $queuedAt, ')
+          ..write('refusalCount: $refusalCount, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -433,6 +486,7 @@ typedef $$OutboxRowsTableCreateCompanionBuilder =
       Value<String?> body,
       Value<String> description,
       required DateTime queuedAt,
+      Value<int> refusalCount,
       Value<int> rowid,
     });
 typedef $$OutboxRowsTableUpdateCompanionBuilder =
@@ -443,6 +497,7 @@ typedef $$OutboxRowsTableUpdateCompanionBuilder =
       Value<String?> body,
       Value<String> description,
       Value<DateTime> queuedAt,
+      Value<int> refusalCount,
       Value<int> rowid,
     });
 
@@ -482,6 +537,11 @@ class $$OutboxRowsTableFilterComposer
 
   ColumnFilters<DateTime> get queuedAt => $composableBuilder(
     column: $table.queuedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get refusalCount => $composableBuilder(
+    column: $table.refusalCount,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -524,6 +584,11 @@ class $$OutboxRowsTableOrderingComposer
     column: $table.queuedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get refusalCount => $composableBuilder(
+    column: $table.refusalCount,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$OutboxRowsTableAnnotationComposer
@@ -554,6 +619,11 @@ class $$OutboxRowsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get queuedAt =>
       $composableBuilder(column: $table.queuedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get refusalCount => $composableBuilder(
+    column: $table.refusalCount,
+    builder: (column) => column,
+  );
 }
 
 class $$OutboxRowsTableTableManager
@@ -593,6 +663,7 @@ class $$OutboxRowsTableTableManager
                 Value<String?> body = const Value.absent(),
                 Value<String> description = const Value.absent(),
                 Value<DateTime> queuedAt = const Value.absent(),
+                Value<int> refusalCount = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => OutboxRowsCompanion(
                 id: id,
@@ -601,6 +672,7 @@ class $$OutboxRowsTableTableManager
                 body: body,
                 description: description,
                 queuedAt: queuedAt,
+                refusalCount: refusalCount,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -611,6 +683,7 @@ class $$OutboxRowsTableTableManager
                 Value<String?> body = const Value.absent(),
                 Value<String> description = const Value.absent(),
                 required DateTime queuedAt,
+                Value<int> refusalCount = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => OutboxRowsCompanion.insert(
                 id: id,
@@ -619,6 +692,7 @@ class $$OutboxRowsTableTableManager
                 body: body,
                 description: description,
                 queuedAt: queuedAt,
+                refusalCount: refusalCount,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

@@ -128,7 +128,7 @@ lib/
   - Login persists the access token, refresh token and profile in secure storage.
   - On a 401, the client refreshes once and retries once.
   - Stored auth is cleared only by an explicit sign-out or when the refresh token itself is rejected.
-- **Offline:** offline-capable writes go through `LocalFirstWriter` into the Drift outbox. `SyncEngine` drains the outbox when the connection returns, or from **Settings → Sync now**.
+- **Offline:** offline-capable writes go through `LocalFirstWriter` into the Drift outbox. `SyncEngine` drains the outbox when the connection returns, or from **Settings → Sync now**. A save the server refuses during a sync stays queued and is retried; after 3 refusals it is removed and the notification bell says so, with the server's reason. A save the server refuses while you are online is never queued: the screen shows the reason at once.
   - Transient failures pause the drain.
   - Entries the server rejects stay queued without blocking later ones.
 - **User feedback:** every user-facing API result goes through `notify(...)`, which shows a snackbar and records the message in the bell's notification panel.
