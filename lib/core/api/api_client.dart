@@ -298,6 +298,9 @@ class ApiClient {
 
   String _defaultMessageFor(int code) {
     return switch (code) {
+      // A 400 with no message is Spring's default body: the server couldn't
+      // read the request (e.g. a negative or non-numeric mark).
+      400 => 'The server could not read this request (400).',
       401 => 'Your session has expired. Please sign in again.',
       403 => 'You don\'t have permission to do that.',
       404 => 'Not found.',
