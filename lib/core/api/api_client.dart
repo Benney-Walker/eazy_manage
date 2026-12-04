@@ -298,6 +298,7 @@ class ApiClient {
 
   String _defaultMessageFor(int code) {
     return switch (code) {
+      400 => 'The server could not accept this data. Check it and try again.',
       401 => 'Your session has expired. Please sign in again.',
       403 => 'You don\'t have permission to do that.',
       404 => 'Not found.',
